@@ -1,6 +1,8 @@
 """Conversation Relay WebSocket (AGENTS.md 7.4).
 
-One sending queue per connection, so timers and the receive loop never write at the same time.
+One sending queue per connection, so timers, background extraction and the receive loop never write
+to the socket at the same time. Closing the socket does not end the call: Twilio reconnects, and the
+session waits for it. Only an `end` message ends our leg.
 """
 
 import asyncio
@@ -11,9 +13,12 @@ from typing import Any
 from fastapi import APIRouter, WebSocket, WebSocketDisconnect
 
 from app.api.deps import Services
+from app.integrations.twilio.relay_messages import Setup, parse_inbound
 from app.observability.log import log_event
 
 router = APIRouter()
+
+SETUP_TIMEOUT_SECONDS = 10.0
 
 
 @router.websocket("/twilio/relay")
@@ -25,14 +30,16 @@ async def relay(ws: WebSocket) -> None:
     await ws.accept()
 
     try:
-        setup = json.loads(await ws.receive_text())
-    except (WebSocketDisconnect, json.JSONDecodeError):
+        raw = await asyncio.wait_for(ws.receive_text(), timeout=SETUP_TIMEOUT_SECONDS)
+    except (WebSocketDisconnect, TimeoutError):
         return
-    session = svc.sessions.open_or_resume(setup if isinstance(setup, dict) else {})
-    if session is None:
+    setup = parse_inbound(raw)
+    opened = await svc.sessions.open(setup) if isinstance(setup, Setup) else None
+    if opened is None:
         await ws.send_text(json.dumps({"type": "end"}))
         await ws.close()
         return
+    session, is_new = opened
 
     outbox: asyncio.Queue[dict[str, Any]] = asyncio.Queue()
 
@@ -46,15 +53,11 @@ async def relay(ws: WebSocket) -> None:
 
     send_task = asyncio.create_task(sender())
     session.attach(outbox.put)
+    if is_new:
+        await session.start()
     try:
-        async for raw in ws.iter_text():
-            try:
-                message = json.loads(raw)
-            except json.JSONDecodeError:
-                log_event("bad_message", session_id=session.session_id)
-                continue
-            if isinstance(message, dict):
-                await session.handle(message)
+        async for raw_message in ws.iter_text():
+            await session.handle_raw(raw_message)
             if send_task.done():
                 break
     except WebSocketDisconnect:

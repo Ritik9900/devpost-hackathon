@@ -4,7 +4,7 @@ Keyword rules only. A false positive costs a re-merge; a false negative breaks a
 so lean towards leaving. Phrases are matched as whole-word sequences.
 """
 
-from app.domain.commands import words
+from app.domain.commands import contains, words
 
 _OBJECTIONS = (
     "i object",
@@ -41,9 +41,4 @@ _OBJECTIONS = (
 
 def is_objection(text: str) -> bool:
     spoken = words(text)
-    for phrase in _OBJECTIONS:
-        target = phrase.split()
-        size = len(target)
-        if any(spoken[i : i + size] == target for i in range(len(spoken) - size + 1)):
-            return True
-    return False
+    return any(contains(spoken, phrase) for phrase in _OBJECTIONS)

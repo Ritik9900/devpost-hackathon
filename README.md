@@ -6,7 +6,7 @@ An AI witness you merge into an important phone call. Ask it to read back what e
 
 Built for the Twilio Voice AI Hackathon, Track 1: The Voice AI Agent.
 
-> **Status: milestone 0, the merged-call spike.** This build answers a call, waits silently, and speaks only on the wake phrase, an objection or a keypress. It extracts nothing and stores nothing. Its purpose is to prove that a carrier merge works with Twilio Conversation Relay before the real product is built. Everything under [The product](#the-product) is planned, not shipped.
+> **Status: backend built, not yet tested on real calls.** The backend implements the planned flow: silent witness, two-sided notes with live correction, the follow-up call that checks the outcome, practice mode, consent and calling limits. It passes its automated tests, but the milestone 0 go/no-go test on real merged calls has not been run, so nothing here is proven on a phone yet. No accuracy or latency results have been measured.
 
 ## The problem
 
@@ -51,19 +51,22 @@ flowchart LR
     W -.->|Optional minimal history| M[Conversation Memory]
 ```
 
-This is the target design. The spike implements the call path from the phone to the FastAPI session.
+The backend implements this design. Conversation Memory is optional and off unless a store is configured.
 
-## What the spike does
+## What the backend does
 
 | You do | The agent does |
 |---|---|
-| Call the Twilio number | Says: "I'm ready. Merge me in, then say *wake phrase*, introduce yourself." |
-| Say *wake phrase*, introduce yourself (or press 1) | Plays the AI announcement once |
-| Say *wake phrase* (or *wake phrase*, recap) | Says "I haven't heard a specific promise yet." (extraction comes in milestone 2) |
-| Say *wake phrase*, leave (or press 9), or object | Says one sentence and ends its own leg of the call |
-| Anything else | Stays silent and logs metadata |
+| Call the Twilio number for the first time | Asks whether it may call you back when a promise is due |
+| Merge it in and say *wake phrase*, introduce yourself (or press 1) | Plays the AI announcement once, then listens silently |
+| Talk with the company | Stays silent, and notes promises only after the announcement |
+| Say *wake phrase*, what did you get? | Reads back what each side must do, by when, and the reference |
+| Correct a detail within twelve seconds | Changes that one field and reads back only the change |
+| Object, or say *wake phrase*, leave (or press 9) | Says one sentence and leaves; after an objection its notes are deleted |
+| Press 2 | Practice mode: a fictional rep, a read-back, a correction and a real callback a minute later |
+| Hang up | A callback is scheduled for when you can check the promised result |
 
-Logs are JSON lines on stdout. They record event names, timings, word counts and flags, never the words spoken, phone numbers or tokens.
+Logs are JSON lines on stdout. They record event names, timings, counts and flags, never the words spoken, phone numbers, references or tokens.
 
 ## Run it locally
 
@@ -79,32 +82,38 @@ To serve it locally instead, run this from the repository root and open <http://
 uv run --project backend python -m http.server 5500 --bind 127.0.0.1 --directory frontend
 ```
 
-### Backend: merged-call spike
+### Backend
 
-Requirements: [uv](https://docs.astral.sh/uv/) (uses the project's [Python 3.15.3 pin](./backend/.python-version)), a tunnel that gives a public HTTPS host (for example ngrok or Cloudflare Tunnel), and an upgraded Twilio account with the AI addendum accepted (`AGENTS.md` section 6).
+Requirements: [uv](https://docs.astral.sh/uv/) (uses the project's [Python 3.15.3 pin](./backend/.python-version)), Docker for local Postgres, a tunnel that gives a public HTTPS host (for example ngrok or Cloudflare Tunnel), and an upgraded Twilio account with the AI addendum accepted (`AGENTS.md` section 6).
 
 ```bash
 cd backend
 uv sync
-cp .env.example .env        # fill in PUBLIC_HOST, TWILIO_AUTH_TOKEN and WAKE_PHRASE
-uv run python run.py         # add --reload while developing
+cp .env.example .env               # fill in the values; it explains how to generate the two keys
+docker compose up -d db            # local Postgres
+uv run alembic upgrade head        # create the tables
+uv run python run.py --reload      # API on 127.0.0.1:8080
+uv run python -m app.worker        # in a second terminal: places follow-up calls
 ```
 
-Point the tunnel at port 8080, then set the number's webhooks in the Twilio Console:
+Point the tunnel at port 8080. `uv run python scripts/setup_twilio.py` prints what it would change on the number; add `--apply` to set the webhooks:
 
 - A call comes in: `POST https://<PUBLIC_HOST>/twilio/voice/inbound`
 - Call status changes: `POST https://<PUBLIC_HOST>/twilio/voice/status`
 
-`PUBLIC_HOST` must be exactly the host Twilio calls, or every signature check fails with `403`.
+`PUBLIC_HOST` must be exactly the host Twilio calls, or every signature check fails with `403`. With `APP_ENV=local` the API runs without an LLM, which is enough to test merging, the announcement, silence and leaving; recaps then say nothing was heard.
 
 ## Checks
 
 Run from `backend`:
 
 ```bash
-uv run pytest
+uv run pytest                      # unit, integration and replay tests
 uv run ruff check . && uv run ruff format --check . && uv run ty check
+uv run python -m evals.run         # 20 scripted calls through the real LLM (costs money)
 ```
+
+Set `TEST_DATABASE_URL` to a Postgres URL to also run the test that two workers never dial the same job.
 
 ## The go/no-go test
 
@@ -116,7 +125,7 @@ Follow `AGENTS.md` section 13 with two phones and a consenting friend, and recor
 - Both voices arrive as one stream, so the agent says "I heard" and cannot prove who spoke. Its notes are a reminder, not legal proof.
 - The design stores promises, not audio or transcripts.
 - Telling people about the AI is not the same as legal consent. Until reviewed, test only with consenting participants and fictional details.
-- No accuracy or latency results have been measured yet.
+- No accuracy or latency results have been measured yet: the evals and real-call tests have not been run.
 
 ## Licence
 
