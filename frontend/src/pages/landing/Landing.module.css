@@ -1,0 +1,160 @@
+.hero {
+  background: var(--sky);
+}
+
+.pitch {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 2rem 4rem;
+  padding-block: 3.5rem 4rem;
+}
+
+.pitch h1 {
+  flex: 1 1 35rem;
+  font-size: clamp(2.75rem, 6.4vw, 5.75rem);
+  font-weight: 800;
+  line-height: 0.98;
+  letter-spacing: -0.035em;
+}
+
+.pitch h1 span {
+  display: block;
+  color: var(--blue);
+}
+
+.offer {
+  display: flex;
+  flex: 0 1 25rem;
+  flex-direction: column;
+  gap: 1.375rem;
+}
+
+.offer p {
+  font-size: 1.25rem;
+}
+
+.offer small {
+  color: #3d4770;
+  font-size: 1rem;
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.75rem 1.5rem;
+}
+
+.actions a:last-child {
+  padding-block: 0.6rem;
+  font-weight: 600;
+}
+
+.section {
+  padding-top: 6rem;
+}
+
+.section:last-child {
+  padding-bottom: 6rem;
+}
+
+.section h2 {
+  font-size: clamp(2rem, 3.6vw, 3rem);
+  line-height: 1.1;
+  letter-spacing: -0.02em;
+}
+
+.steps {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2rem 3.5rem;
+  margin-top: 2.5rem;
+}
+
+.steps li {
+  flex: 1 1 17.5rem;
+  padding-top: 1.125rem;
+  border-top: 3px solid var(--ink);
+}
+
+.steps h3 {
+  margin-bottom: 0.5rem;
+  font-size: 1.5rem;
+  line-height: 1.25;
+}
+
+.steps p,
+.lead p,
+.numbers dd:last-child,
+.manners li {
+  color: var(--soft);
+}
+
+.sides {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2rem 4rem;
+}
+
+.lead {
+  flex: 1 1 21rem;
+}
+
+.lead p {
+  max-width: 26em;
+  margin-top: 0.875rem;
+}
+
+.numbers,
+.manners {
+  flex: 1.6 1 32.5rem;
+  min-width: 0;
+}
+
+.numbers div {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0.25rem 1.5rem;
+  padding-block: 1.125rem;
+  border-top: 1px solid var(--rule);
+}
+
+.numbers div:last-child {
+  border-bottom: 1px solid var(--rule);
+}
+
+.numbers dt {
+  flex: 0 0 6.75rem;
+  font-weight: 700;
+}
+
+.numbers div:last-child dt span {
+  margin-left: -0.5rem;
+  padding: 0.125rem 0.5rem;
+  border-radius: 0.25rem;
+  background: var(--witness);
+}
+
+.numbers dd:global(.mono) {
+  flex: 0 0 13rem;
+  font-weight: 600;
+}
+
+.numbers dd:last-child {
+  flex: 1 1 12.5rem;
+}
+
+.manners {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 15rem), 1fr));
+  gap: 1.75rem 3rem;
+}
+
+.manners b {
+  display: block;
+  color: var(--ink);
+  font-size: 1.25rem;
+}

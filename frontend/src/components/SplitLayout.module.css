@@ -1,0 +1,60 @@
+.split {
+  display: flex;
+  flex-wrap: wrap;
+  min-height: 100vh;
+}
+
+.task {
+  display: flex;
+  flex: 1.25 1 32.5rem;
+  flex-direction: column;
+  min-width: 0;
+  padding: 1.25rem clamp(1.25rem, 5vw, 4.5rem) 3rem;
+}
+
+.top {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem 1.5rem;
+}
+
+.corner {
+  color: var(--soft);
+}
+
+.content,
+.narrow {
+  width: 100%;
+  margin-block: auto;
+  padding-block: 3rem;
+}
+
+.content {
+  max-width: 38.75rem;
+}
+
+.narrow {
+  max-width: 30rem;
+}
+
+.task h1 {
+  margin-bottom: 0.75rem;
+  font-size: clamp(2.125rem, 3.6vw, 3.125rem);
+  font-weight: 750;
+  line-height: 1.08;
+  letter-spacing: -0.025em;
+}
+
+.aside {
+  display: flex;
+  flex: 1 1 26rem;
+  flex-direction: column;
+  justify-content: center;
+  gap: 3rem;
+  min-width: 0;
+  padding: 4.5rem clamp(1.25rem, 4vw, 3.5rem);
+  background: var(--ink);
+  color: var(--white);
+}

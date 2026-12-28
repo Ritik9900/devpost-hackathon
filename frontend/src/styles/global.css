@@ -1,0 +1,182 @@
+@font-face {
+  font-family: "Atkinson Hyperlegible Next";
+  src: url("../assets/fonts/atkinson-hyperlegible-next.woff2") format("woff2");
+  font-weight: 200 800;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: "Atkinson Hyperlegible Mono";
+  src: url("../assets/fonts/atkinson-hyperlegible-mono.woff2") format("woff2");
+  font-weight: 200 800;
+  font-display: swap;
+}
+
+:root {
+  /* Text and grounds */
+  --ink: #18214a;
+  --soft: #4b5578;
+  --white: #fff;
+  --sky: #cfdcfb;
+  --mist: #eef1fb;
+  --haze: #f4f6fd;
+  --rule: #c4cbe2;
+  --rule-faint: #d5daea;
+  --rule-dark: #46528a;
+  --on-dark: #c3cdf3;
+  --control: #7f8ab0;
+
+  /* Blue is for actions and for you. */
+  --blue: #2f45c5;
+  --blue-deep: #22349f;
+  --blue-tint: #eef2ff;
+  --you: #8ea2ff;
+  --company: #e6ebff;
+
+  /* Yellow belongs to the witness and what it wrote down. Use it for nothing else. */
+  --witness: #ffd36e;
+  --note: #fff2cf;
+  --note-soft: #5b4d22;
+  --note-rule: #dcc27c;
+
+  /* Results always pair a colour with a ring and a word. */
+  --kept: #17633f;
+  --partial: #9c3412;
+  --broken: #8f1d14;
+  --danger: #a3261b;
+  --focus: #ffbd62;
+
+  --mono: "Atkinson Hyperlegible Mono", ui-monospace, "Cascadia Mono", Consolas, monospace;
+  --page: 82rem;
+
+  color-scheme: light;
+}
+
+/* On body, not :root, so that 1rem stays at the size the reader chose. */
+body {
+  background: var(--white);
+  color: var(--ink);
+  font: 1.125rem/1.5 "Atkinson Hyperlegible Next", "Segoe UI", Arial, sans-serif;
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+body,
+h1,
+h2,
+h3,
+p,
+dl,
+dd,
+ol,
+ul,
+fieldset {
+  margin: 0;
+}
+
+ol,
+ul {
+  padding: 0;
+  list-style: none;
+}
+
+fieldset {
+  min-width: 0;
+  padding: 0;
+  border: 0;
+}
+
+legend {
+  padding: 0;
+}
+
+button,
+input,
+select {
+  font: inherit;
+  color: inherit;
+}
+
+button {
+  cursor: pointer;
+}
+
+button:disabled {
+  cursor: default;
+}
+
+a {
+  color: var(--blue);
+  text-underline-offset: 0.2em;
+}
+
+a:hover {
+  color: var(--blue-deep);
+}
+
+p,
+li {
+  text-wrap: pretty;
+}
+
+h1,
+h2,
+h3 {
+  text-wrap: balance;
+}
+
+:focus-visible {
+  outline: 3px solid var(--focus);
+  outline-offset: 3px;
+}
+
+/* Headings that take focus after a screen changes do not need a ring. */
+h1:focus {
+  outline: none;
+}
+
+.wrap {
+  width: 100%;
+  max-width: var(--page);
+  margin-inline: auto;
+  padding-inline: clamp(1.25rem, 3vw, 2rem);
+}
+
+.mono {
+  font-family: var(--mono);
+}
+
+.skipLink {
+  position: absolute;
+  top: -5rem;
+  left: 1rem;
+  z-index: 2;
+  padding: 0.75rem 1rem;
+  background: var(--white);
+}
+
+.skipLink:focus {
+  top: 1rem;
+}
+
+.srOnly {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation: none !important;
+    transition: none !important;
+  }
+}

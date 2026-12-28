@@ -1,174 +1,19 @@
 <!doctype html>
 <html lang="en">
-<head>
-  <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>AI call witness | A promise made. A promise kept?</title>
-  <meta name="description" content="Add an AI witness to your phone call. It listens quietly, reads back what was promised, then calls you to check what actually happened.">
-  <meta name="theme-color" content="#cfdcfb">
-  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%232f45c5'/%3E%3Cpath d='M7 14v4m6-8v12m6-15v18m6-11v4' stroke='white' stroke-width='3' stroke-linecap='round'/%3E%3C/svg%3E">
-  <link rel="stylesheet" href="styles.css">
-  <script src="demo.js" defer></script>
-</head>
-<body>
-  <a class="skip" href="#demo">Skip to the call</a>
-
-  <svg class="symbols" aria-hidden="true">
-    <symbol id="wave" viewBox="0 0 32 32">
-      <path d="M4 14v4m6-9v14m6-19v24m6-18v12m6-8v4"/>
-    </symbol>
-    <symbol id="wheel" viewBox="-37 -37 74 74">
-      <circle r="37" fill="#141b38"/>
-      <circle r="24" fill="#46528a"/>
-      <circle r="17" fill="#fff6dd"/>
-      <circle r="8" fill="#9aa6dd"/>
-    </symbol>
-    <symbol id="van" viewBox="80 124 450 212">
-      <path d="M93 284V166q0-37 37-37h228q30 0 45 20l53 67 34 11q20 7 20 25v43H93Z" fill="#fffaeb" stroke="#1c2b60" stroke-width="4"/>
-      <path d="M113 157h108v60H113zm127 0h92v60h-92zm114 0h27l49 60h-76z" fill="#33458a" stroke="#1c2b60" stroke-width="6" stroke-linejoin="round"/>
-      <path d="m125 214 37-54h21l-37 54zm36 0 37-54h9l-37 54zm88 0 37-54h19l-37 54zm108-13 24-35 10 15-22 33h-12z" fill="#6d83cc"/>
-      <path d="M95 233q145 30 261 0 125-37 152 13v47H95Z" fill="#2f45c5"/>
-      <path d="M231 139v146h111V139m63 146h90M106 285h43" fill="none" stroke="#1c2b60" stroke-width="4"/>
-      <path d="M245 232h14m99 0h14" stroke="#141b38" stroke-width="6" stroke-linecap="round"/>
-      <path d="M84 281h442v21H84z" fill="#141b38"/>
-      <rect x="476" y="242" width="33" height="19" rx="7" fill="#ffd36e"/>
-      <rect x="88" y="238" width="14" height="23" rx="4" fill="#f4694a"/>
-      <use href="#wheel" x="130" y="259" width="74" height="74"/>
-      <use href="#wheel" x="389" y="259" width="74" height="74"/>
-      <path d="m427 220 12-22" stroke="#1c2b60" stroke-width="6"/>
-      <rect x="426" y="190" width="24" height="20" rx="8" fill="#141b38"/>
-    </symbol>
-  </svg>
-
-  <div class="hero">
-    <header class="wrap">
-      <a class="brand" href="./index.html"><svg class="wave" aria-hidden="true"><use href="#wave"/></svg>AI call witness</a>
-      <nav aria-label="Main">
-        <a href="#how">How it works</a>
-        <a href="#privacy">Privacy</a>
-        <a class="button quiet" href="#demo" data-demo>Try the demo</a>
-      </nav>
-    </header>
-    <div class="wrap pitch">
-      <h1>A promise made. <span>A promise kept?</span></h1>
-      <p>Add an AI witness to your phone call. It listens quietly, reads back what was promised, then calls you to check what actually happened.</p>
-      <a class="button" href="#demo" data-demo>Try the demo</a>
-      <small>Simulated call. No microphone needed.</small>
-    </div>
-    <svg class="scene" viewBox="0 0 1600 560" preserveAspectRatio="xMaxYMax slice" role="img" aria-label="A blue and white van drives to a wedding. Its wheelchair ramp is only a dashed outline, because nobody has confirmed it.">
-      <circle cx="1400" cy="140" r="78" fill="#ffbd62"/>
-      <path d="M0 400q170-90 390-50t430-40 420 20 360-60v230H0z" fill="#a9b7ea"/>
-      <g transform="translate(1035 168)">
-        <path d="M485 221v-81h24v-34h27v34h23v81" fill="#fff3d5"/>
-        <path d="m505 107 17-45 18 45zm-28 38 32-25v19h27v-19l31 25zM518 131v-13a5 5 0 0 1 10 0v13z" fill="#5563ac"/>
-      </g>
-      <path d="M0 452q240-70 560-28t560-20 480-26v182H0z" fill="#6f9a86"/>
-      <path d="M0 480q300-34 640-10t960-26v116H0z" fill="#4c7a68"/>
-      <path d="M0 492h1600v68H0z" fill="#33407f"/>
-      <path class="ramp-line" d="M1006 446v14l-140 50h-20l146-64z"/>
-      <text x="868" y="424" class="ramp-label">Ramp?</text>
-      <path d="M876 426q38 4 50 34" class="ramp-pointer"/>
-      <use href="#van" x="992" y="269" width="518" height="244"/>
-    </svg>
-  </div>
-
-  <main>
-    <section class="stage" id="demo" aria-labelledby="demo-title">
-      <div class="wrap">
-        <div class="stage-intro">
-          <h2 id="demo-title">Asha gets married on Saturday</h2>
-          <p>Her dad uses a wheelchair, and the ride he has booked only says "standard car". She's on the phone to get that fixed. You decide what happens next.</p>
-        </div>
-
-        <ol class="days" id="days">
-          <li data-time="call"><b>Thursday</b> The call</li>
-          <li data-time="due"><b>Fri, noon</b> Email due</li>
-          <li data-time="check"><b>Fri, 1 pm</b> Witness calls</li>
-          <li data-time="reply"><b>Fri, 4 pm</b> Reply by</li>
-          <li data-time="wedding"><b>Saturday</b> Wedding</li>
-        </ol>
-
-        <div class="player">
-          <div class="call">
-            <div class="log" id="log" role="log" aria-label="The call" tabindex="0">
-              <p class="start-note">The people, company and call are made up. This runs in your browser: it doesn't use your microphone, save anything or phone anyone.</p>
-            </div>
-            <div class="controls">
-              <div id="choices"><button class="button" id="start">Start the call</button></div>
-              <div class="tools">
-                <label id="sound-control" hidden><input type="checkbox" id="sound"> Read it aloud</label>
-                <button id="restart" class="text" hidden>Start over</button>
-              </div>
-            </div>
-          </div>
-
-          <aside class="notes" id="notes" aria-labelledby="notes-title">
-            <h3 id="notes-title">The witness's notes</h3>
-            <p class="status" id="status"><svg class="wave" aria-hidden="true"><use href="#wave"/></svg><span id="status-text">Not on the call</span></p>
-            <p id="empty">It keeps nothing until it has introduced itself.</p>
-            <div id="filled" hidden>
-              <dl>
-                <div>
-                  <dt>The company promised</dt>
-                  <dd>An email by noon Friday showing a van with a ramp is assigned</dd>
-                  <dd class="result" id="email-result"></dd>
-                </div>
-                <div>
-                  <dt>To keep the ride</dt>
-                  <dd>Reply yes by 4 pm Friday</dd>
-                  <dd class="result" id="reply-result"></dd>
-                </div>
-                <div>
-                  <dt>Reference</dt>
-                  <dd class="reference"><del id="old-ref" hidden>4729</del> <span id="ref">4729</span></dd>
-                </div>
-              </dl>
-              <svg class="mini-van" viewBox="-20 118 552 220" aria-hidden="true">
-                <path class="ramp-line" d="M92 276v14L-4 333h-14l98-57z"/>
-                <use href="#van" x="80" y="124" width="450" height="212"/>
-              </svg>
-            </div>
-          </aside>
-        </div>
-      </div>
-    </section>
-
-    <section class="wrap" id="how" aria-labelledby="how-title">
-      <h2 id="how-title">How it works</h2>
-      <ol class="steps">
-        <li>
-          <h3>Merge the call</h3>
-          <p>Ask everyone first. Add the witness to the call, then ask it to introduce itself.</p>
-        </li>
-        <li>
-          <h3>Check the details</h3>
-          <p>Ask for a read-back while everyone is still there. Correct a date or reference on the spot.</p>
-        </li>
-        <li>
-          <h3>Get a follow-up</h3>
-          <p>Opt in to a callback. If the promise falls through, hear the facts you need for your next call.</p>
-        </li>
-      </ol>
-    </section>
-
-    <section class="wrap privacy" id="privacy" aria-labelledby="privacy-title">
-      <h2 id="privacy-title">Privacy</h2>
-      <div>
-        <details>
-          <summary>What does this demo collect?</summary>
-          <p>Nothing. This is a fictional walkthrough, not a live phone service. Your choices stay on this page. It never uses your microphone, sends messages or makes calls.</p>
-        </details>
-        <details>
-          <summary>How would the witness handle a real call?</summary>
-          <p>The design keeps structured notes, not audio or transcripts. The witness must introduce itself before taking notes. If anyone objects, it deletes the session's notes and leaves. Callbacks require permission.</p>
-        </details>
-      </div>
-    </section>
-  </main>
-
-  <footer class="wrap">
-    <span>Twilio Voice AI Hackathon</span>
-    <a href="https://github.com/Ritik9900/devpost-hackathon">Code on GitHub</a>
-  </footer>
-</body>
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>AI call witness</title>
+    <meta
+      name="description"
+      content="Add an AI witness to your phone call. It listens quietly, reads back what was promised, then calls you to check what actually happened."
+    />
+    <meta name="theme-color" content="#cfdcfb" />
+    <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+  </head>
+  <body>
+    <noscript>This app needs JavaScript. Turn it on, then reload the page.</noscript>
+    <div id="root"></div>
+    <script type="module" src="/src/main.tsx"></script>
+  </body>
 </html>

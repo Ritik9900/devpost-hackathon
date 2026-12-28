@@ -1,0 +1,23 @@
+.main {
+  padding-block: 3rem 5rem;
+}
+
+.footer {
+  border-top: 1px solid var(--rule-faint);
+  color: var(--soft);
+  font-size: 1rem;
+}
+
+.footerRow {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 0.5rem 2rem;
+  padding-block: 1.5rem 2rem;
+}
+
+.links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem 1.75rem;
+}

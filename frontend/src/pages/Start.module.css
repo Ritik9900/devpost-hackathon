@@ -1,0 +1,109 @@
+.intro {
+  max-width: 32em;
+  margin-bottom: 2rem;
+  color: var(--soft);
+}
+
+.choices {
+  display: flex;
+  flex-direction: column;
+  gap: 0.875rem;
+}
+
+.small {
+  max-width: 36em;
+  margin-top: 1.5rem;
+  color: var(--soft);
+  font-size: 1rem;
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.75rem 1.25rem;
+  margin-top: 2.25rem;
+}
+
+.check {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 1rem 1.75rem;
+  padding-block: 1.5rem;
+  border-top: 1px solid var(--rule);
+}
+
+.speakers {
+  justify-content: space-between;
+  border-bottom: 1px solid var(--rule);
+}
+
+.speakers > div {
+  flex: 1 1 16rem;
+}
+
+.check b,
+.check label {
+  display: block;
+  font-weight: 700;
+}
+
+.device label,
+.meter b {
+  margin-bottom: 0.5rem;
+}
+
+.device {
+  flex: 1 1 16rem;
+  min-width: 0;
+}
+
+.device select {
+  width: 100%;
+  min-height: 3rem;
+  padding: 0 0.75rem;
+  border: 1px solid var(--control);
+  border-radius: 0.5rem;
+  background: var(--white);
+}
+
+.meter {
+  flex: 1 1 12.5rem;
+}
+
+.detail {
+  color: var(--soft);
+}
+
+.asideTitle {
+  font-size: 1.625rem;
+  line-height: 1.25;
+}
+
+.line {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+}
+
+.lineTop {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0.125rem 1rem;
+}
+
+.lineTop b {
+  font-size: 1.3125rem;
+}
+
+.witness {
+  color: var(--witness);
+}
+
+.lineNote {
+  color: var(--on-dark);
+  font-size: 1.0625rem;
+}

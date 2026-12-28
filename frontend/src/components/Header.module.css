@@ -1,0 +1,49 @@
+.header {
+  border-bottom: 1px solid var(--rule-faint);
+}
+
+.sky {
+  background: var(--sky);
+}
+
+.row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.25rem 2rem;
+  padding-block: 0.9rem;
+}
+
+.nav {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.25rem 1.75rem;
+}
+
+.nav a:not(.signUp),
+.nav .logOut {
+  padding-block: 0.6rem;
+  color: var(--ink);
+  text-decoration: none;
+}
+
+.nav a:not(.signUp):hover,
+.nav .logOut:hover {
+  text-decoration: underline;
+}
+
+.nav a[aria-current="page"] {
+  font-weight: 700;
+  text-decoration: underline;
+  text-decoration-color: var(--blue);
+  text-decoration-thickness: 3px;
+  text-underline-offset: 0.5rem;
+}
+
+.signUp {
+  min-height: 2.75rem;
+  padding: 0 1.1rem;
+  background: transparent;
+}

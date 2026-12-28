@@ -1,0 +1,44 @@
+.form {
+  display: flex;
+  flex-direction: column;
+  gap: 1.625rem;
+}
+
+.problem {
+  padding: 1rem 1.25rem;
+  border-radius: 0.5rem;
+  background: #ffe1dc;
+  color: #7a170f;
+  font-weight: 600;
+}
+
+.small {
+  margin-top: 1rem;
+  color: var(--soft);
+  font-size: 1rem;
+}
+
+.rule {
+  display: flex;
+  gap: 0.6rem;
+  margin-top: 0.6rem;
+  color: var(--soft);
+}
+
+.rule[data-state="enough"] {
+  color: var(--kept);
+}
+
+.rule[data-state="failed"] {
+  color: var(--broken);
+  font-weight: 600;
+}
+
+.ring {
+  flex: none;
+  width: 1.125rem;
+  height: 1.125rem;
+  margin-top: 0.3rem;
+  border: 2px solid;
+  border-radius: 50%;
+}

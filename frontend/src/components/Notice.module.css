@@ -1,0 +1,32 @@
+.notice {
+  display: flex;
+  flex-direction: column;
+  gap: 0.6rem;
+  max-width: 40rem;
+  padding: 1.75rem;
+  border-radius: 0.75rem;
+}
+
+.notice h2 {
+  font-size: 1.5rem;
+  line-height: 1.25;
+}
+
+.problem {
+  background: #ffe6d3;
+}
+
+.witness {
+  background: var(--note);
+}
+
+.info {
+  background: var(--mist);
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.6rem;
+  padding-top: 0.75rem;
+}

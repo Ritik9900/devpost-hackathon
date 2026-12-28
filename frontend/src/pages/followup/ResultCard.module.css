@@ -1,0 +1,65 @@
+.card {
+  flex: 1 1 23.75rem;
+  min-width: 0;
+  overflow: hidden;
+  border: 2px solid var(--ink);
+  border-radius: 0.75rem;
+}
+
+.top {
+  padding: 1.5rem 1.75rem;
+  background: var(--mist);
+}
+
+.top[data-state="kept"] {
+  background: #d9f0e2;
+}
+
+.top[data-state="partial"] {
+  background: #ffe6d3;
+}
+
+.top[data-state="broken"] {
+  background: #ffe1dc;
+}
+
+.top h2 {
+  display: flex;
+  align-items: center;
+  gap: 0.875rem;
+  margin-bottom: 0.6rem;
+  font-size: 2rem;
+  line-height: 1.15;
+  letter-spacing: -0.015em;
+}
+
+.facts {
+  padding: 0.5rem 1.75rem 1.5rem;
+}
+
+.facts > div {
+  padding-block: 0.875rem;
+}
+
+.facts > div + div {
+  border-top: 1px solid var(--rule-faint);
+}
+
+.facts dt {
+  color: var(--soft);
+  font-size: 1rem;
+}
+
+.facts dd {
+  font-size: 1.25rem;
+  font-weight: 700;
+  line-height: 1.35;
+}
+
+.facts .reference {
+  font-family: var(--mono);
+  font-size: 2.5rem;
+  font-weight: 600;
+  line-height: 1.2;
+  letter-spacing: 0.02em;
+}

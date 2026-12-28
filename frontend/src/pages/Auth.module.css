@@ -1,0 +1,10 @@
+.switch {
+  display: inline-block;
+  padding-block: 0.55rem;
+  font-weight: 700;
+}
+
+.intro {
+  margin-bottom: 2.25rem;
+  color: var(--soft);
+}
