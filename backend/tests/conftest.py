@@ -16,9 +16,9 @@ def anyio_backend() -> str:
 @pytest.fixture
 def settings() -> Settings:
     return Settings(
-        _env_file=None,  # type: ignore[call-arg]
+        _env_file=None,
         public_host=HOST,
-        twilio_auth_token=AUTH_TOKEN,  # type: ignore[arg-type]
+        twilio_auth_token=AUTH_TOKEN,
         wake_phrase=WAKE,
         wake_aliases="hey mary gold",
     )

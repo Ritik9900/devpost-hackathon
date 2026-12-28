@@ -1,6 +1,6 @@
 """create_app(): wiring only."""
 
-from collections.abc import AsyncIterator
+from collections.abc import AsyncGenerator
 from contextlib import asynccontextmanager
 
 from fastapi import FastAPI
@@ -17,7 +17,7 @@ from app.services.spike_session import SpikeSession
 
 def create_app(settings: Settings | None = None) -> FastAPI:
     configure_logging()
-    cfg = settings or Settings()  # type: ignore[call-arg]  # values come from the environment
+    cfg = settings or Settings()  # values come from the environment
 
     def make_session(session_id: str, call_sid: str) -> SpikeSession:
         return SpikeSession(
@@ -31,7 +31,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     sessions = SessionRegistry(make_session)
 
     @asynccontextmanager
-    async def lifespan(_: FastAPI) -> AsyncIterator[None]:
+    async def lifespan(_: FastAPI) -> AsyncGenerator[None]:
         yield
         sessions.close_all()
 

@@ -7,7 +7,7 @@ from app.config import Settings
 def _make(**overrides: str) -> Settings:
     values = {"public_host": "h.test", "twilio_auth_token": "t", "wake_phrase": "hey marigold"}
     values.update(overrides)
-    return Settings(_env_file=None, **values)  # type: ignore[call-arg, arg-type]
+    return Settings(_env_file=None, **values)
 
 
 @pytest.mark.parametrize("host", ["https://h.test", "h.test/", "h.test/path", ""])

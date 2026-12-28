@@ -3,6 +3,7 @@
 Reference for AI coding agents and humans building this repo. Read sections 1 to 4 before writing code, then the section for your task.
 
 - **Written:** 26 December 2026. Twilio facts were checked that day against the Twilio docs and `twilio` Python SDK 9.14.1.
+- **Updated:** 28 December 2026 to follow [docs/refined-idea.md](./docs/refined-idea.md), the product and demo brief.
 - **Labels:** `[VERIFY]` means unconfirmed. Test it before relying on it. `[LEGAL]` means a qualified person must review it.
 - **Placeholders:** `{{PROJECT_NAME}}`, `{{WAKE_PHRASE}}` and `{{TWILIO_NUMBER}}` are chosen by the human owner. The hackathon FAQ says not to use AI to name the project, so agents must never suggest or fill in a name.
 
@@ -10,21 +11,24 @@ Reference for AI coding agents and humans building this repo. Read sections 1 to
 
 ## 1. What we are building
 
-**One line:** an AI witness you merge into a phone call with a company. It stays silent, reads back what was promised when asked, and calls you when the promise falls due.
+**One line:** an AI witness you merge into an important phone call. It reads back what each side needs to do, calls you when you can check the result, and gives you the exact details for the next conversation.
 
-**Who it is for:** people who handle calls with insurers, banks and utilities for a parent, or in a second language.
+**Who it is for:** people who handle a parent's services by phone, often from another city.
 
-**The story**
+**The story (fictional): a ride to the wedding**
 
-1. Asha is on the phone with an electricity company about a refund.
-2. She taps "add call", dials our number and merges the calls.
-3. She says "{{WAKE_PHRASE}}, introduce yourself". The agent tells everyone it is an AI noting commitments, then goes quiet.
-4. The rep says: "You'll get forty dollars back by Friday."
-5. Asha says "{{WAKE_PHRASE}}, what did you get?" The agent says: "I heard a refund of forty dollars, by Friday the first of January. May we have a reference number?"
-6. On Friday the agent phones Asha: "Did it arrive?"
-7. If it did not, it gives her the facts for the next call: who, what, when and the reference number.
+Asha is getting married on Saturday. Her father uses a wheelchair, and his booked ride lists only a standard car.
 
-**What makes it different:** it speaks up on the call, then follows the promise through. Do not dilute this into a general note taker or assistant.
+1. On Thursday, 7 January, Asha calls the transport company, asks to add the AI, dials our number, opts into a callback and merges the calls.
+2. She says "{{WAKE_PHRASE}}, introduce yourself". The agent says it is an AI noting promises, then goes quiet.
+3. The rep says: "We'll email you by noon tomorrow showing that a van with a ramp has been assigned. To keep the ride, reply yes by four tomorrow afternoon. Your reference is four seven two nine."
+4. Asha says "{{WAKE_PHRASE}}, what did you get?" The agent reads back the company's action, what Asha must do, both deadlines and the reference.
+5. The rep corrects the reference to four seven nine two. The agent changes that one field.
+6. On Friday at 1 pm the agent phones Asha: "Does the email say a van with a ramp was assigned?"
+7. The email says only "ride booked". The agent records a **partial** outcome and gives her the corrected facts, three hours before the reply deadline.
+8. If reverse merging works, she adds the company to the callback, and the agent reads back Thursday's promise to a new rep.
+
+**What makes it different:** it checks the specific outcome, not just the reminder, and follows the promise into the next conversation. Do not dilute this into a general note taker or assistant. Others already offer call summaries, so never claim to be first.
 
 ### Hackathon constraints that affect the build
 
@@ -48,10 +52,10 @@ Reference for AI coding agents and humans building this repo. Read sections 1 to
 
 1. **Silent by default.** In `LISTENING`, send no speech unless the wake phrase was heard or someone objected.
 2. **Announce first.** Extract and store nothing said before the announcement has finished playing.
-3. **Leave when asked.** If anyone objects, say one sentence, delete the session's notes and end our leg.
-4. **Say "I heard", never "confirmed" or "agreed".** Both voices arrive as one audio stream, so we cannot prove who spoke.
-5. **Never invent.** Every amount, date and reference must appear in the transcript. If one is missing, ask or say it was not given.
-6. **Never act as the user.** No negotiating, no advice, no agreeing to anything, no pretending to be human.
+3. **Leave when asked.** If anyone objects, say one sentence, delete the session's notes and related pending work, and end our leg.
+4. **Say "I heard", never "confirmed" or "agreed".** Both voices arrive as one audio stream, so we cannot prove who spoke. Say "you told me" for anything the user reports later. Take the responsible party only from explicit wording, and ask if unclear.
+5. **Never invent.** Every amount, date and reference must appear in the transcript or in an explicit user report. If one is missing, ask or say it was not given.
+6. **Never act as the user.** No negotiating, no advice, no agreeing to anything, no pretending to be human. A customer requirement is not a task the user accepted unless they say so.
 7. **Store promises, not transcripts or audio.** Transcript text stays in memory and is dropped when the session ends.
 8. **Only call people who opted in**, at the number they called from, within allowed hours and limits.
 
@@ -70,41 +74,46 @@ Reference for AI coding agents and humans building this repo. Read sections 1 to
 
 ### Commands
 
+Run Python commands from `backend/`. Open `frontend/index.html` directly for the standalone, simulated walkthrough.
+
 ```bash
 uv sync                                             # install
 docker compose up -d db                             # local Postgres
 uv run alembic upgrade head                         # migrate
-uv run uvicorn app.main:create_app --factory --reload --port 8080
+uv run python run.py --reload                       # API on 127.0.0.1:8080
+uv run python -m http.server 5500 --bind 127.0.0.1 --directory ../frontend
 uv run python -m app.worker                         # follow-up worker
 uv run pytest                                       # unit, integration, replay
 uv run python -m evals.run                          # 20 scripted calls
-uv run ruff check . && uv run ruff format --check . && uv run mypy app
+uv run ruff check . && uv run ruff format --check . && uv run ty check
 ```
 
 ---
 
 ## 3. Features
 
-**P0** must ship. **P1** only after every P0 exit test passes. **P2** is after the hackathon.
+**P0** must ship. **Signature** is the headline extra: it depends on the reverse-merge test, and is protected before any other extra. **P1** only after every P0 exit test passes. **Later** and **P2** are after the hackathon.
 
 | ID | Feature | Priority | Done when |
 |---|---|---|---|
 | F1 | Merge in and wait | P0 | A caller hears a short greeting and can merge without the agent talking over the company |
-| F2 | Announce and listen | P0 | The announcement plays once on command, and nothing said earlier is kept |
-| F3 | Wake phrase | P0 | Works from either voice on the merged call, including mid-sentence |
-| F4 | Recap | P0 | Reads back promises in under 20 seconds of speech and asks for at most one missing detail |
-| F5 | Corrections | P0 | "No, fifty" updates the promise and re-reads only that promise |
-| F6 | Objection and leave | P0 | Any objection triggers one sentence, deletion and exit |
-| F7 | Follow-up call | P0 | Calls at the due time, records the outcome, and gives the chase facts if the promise was broken |
-| F8 | Practice mode | P0 | One person calling alone can experience the full loop, with the follow-up 60 seconds later |
-| F9 | Opt-in, opt-out, limits | P0 | No callback happens without recorded consent; "stop calling me" works at once |
-| F10 | Conversation Memory recall | P0 | The chase facts mention an earlier broken promise from the same company |
+| F2 | Announce and listen | P0 | The announcement plays once on command, and nothing said earlier is extracted, stored or logged |
+| F3 | Wake phrase and keypad | P0 | Works from either voice, including mid-sentence; repeated partials trigger once; 1 starts, 2 practises, 9 leaves |
+| F4 | Two-sided extraction and recap | P0 | Keeps the company action, customer requirements, conditions, dates and reference; under 20 seconds of speech; asks for at most one missing detail |
+| F5 | Corrections | P0 | A corrected reference changes that one field and only the change is re-read |
+| F6 | Objection and leave | P0 | Any objection triggers one sentence, deletion and exit of the AI leg only |
+| F7 | Follow-up call and outcome | P0 | Calls at a useful time, checks the specific result (including partial) and offers the facts if incomplete |
+| F8 | Practice mode | P0 | A first-time caller completes the loop alone, with a real, authorised callback after 60 seconds |
+| F9 | Opt-in, opt-out, limits | P0 | No callback without recorded consent; "stop calling me" cancels at once; time, country, attempt and spend limits hold |
+| F15 | Recall in the next merged call | Signature | After a fresh introduction and permission, reads only the requested prior promise |
+| F10 | Repeated missed dates (Conversation Memory) | P1 | Mentions an earlier pattern only when stored outcomes corroborate it |
 | F11 | Second language for the user | P1 | Follow-up calls run in the user's chosen language |
 | F12 | "What am I waiting on?" | P1 | The agent rings the caller back before reading details, because caller ID can be faked |
 | F13 | Web page of open promises | P1 | Read-only page behind a one-time code |
 | F14 | SMS summary | P2 | US SMS needs sender registration, so do not depend on it for the demo |
+| F16 | Add a promise after the call, SMS or WhatsApp | Later | User reports stay distinct from witnessed facts |
 
-**Out of scope:** speaker identification, call recording, placing the first call to a company, legal or financial advice, automatic complaints, mobile apps.
+**Out of scope:** booking rides, planning events, reading inboxes, speaker identification, call recording, placing calls to a company for the user, general chat, calendars, legal or financial advice, negotiation, automatic complaints, mobile apps.
 
 ---
 
@@ -155,17 +164,18 @@ Keep these in `app/domain/scripts.py`. Write numbers and dates as words for spee
 |---|---|
 | Greeting, known caller | "I'm ready. Merge me in, then say {{WAKE_PHRASE}}, introduce yourself. Or press two to practise." |
 | Greeting, new caller | "Hi, I'm an AI that notes what companies promise you. May I call this number back when a promise is due? Yes or no." |
-| Announcement | "Hello. I'm an AI assistant, added to this call to note what's agreed. I'm not recording audio. If you'd rather I left, just say so." |
-| Recap | "I heard {what}, by {due}. {question} " |
+| Announcement | "Hello. I'm an AI that turns speech into notes about promises. I don't keep audio. If you'd like me to leave, just say so." |
+| Recap | "I heard {what}, by {due}. {requirement} Reference {reference}. {question}" |
 | Nothing found | "I haven't heard a specific promise yet." |
-| Correction | "Changed. {what}, by {due}." |
+| Correction | "Changed. The {field} is {value}." |
 | Objection | "Of course. I'm leaving now, and my notes are deleted." |
-| Follow-up opening | "Hi, it's your AI call witness. You asked me to check on something due today. Is now a good time?" |
-| Follow-up question | "{company} said {what} by {due}. Did that happen?" |
-| Broken promise | "Here's what to tell them. On {call_date}, {company} said {what} by {due}. The reference is {reference}. Want that again, slowly?" |
+| Follow-up opening | "Hi, it's your AI call witness. Am I speaking with the person who asked me to check on something? Is now a good time?" |
+| Follow-up question | "Does {what you received} say {expected detail}?" |
+| Partial outcome | "So {missing detail} is still missing. {cutoff} Would you like the details for your call?" |
+| Chase facts | "On {call_day}, I heard {what} by {due}. The reference is {reference}." Read slowly; offer to repeat. |
 | Voicemail | "Hi, your call witness has a reminder for you. Call this number when you're free." |
 
-Voicemail must never include the company, amount or reference number.
+Follow-up wording depends on the promise: ask about the observable result ("Did the money arrive?", "Did processing start?"). Voicemail and the opening must never include the company, amount or reference number. The spike's `scripts.py` still has the earlier announcement; align it in milestone 1.
 
 ### 4.3 Wake phrase
 
@@ -178,6 +188,8 @@ Voicemail must never include the company, amount or reference number.
 |---|---|
 | "introduce yourself", "say hello" | `START` |
 | nothing, "recap", "what did you get", "read that back" | `RECAP` |
+| "wait", "hold on" (on a callback) | `WAIT` |
+| "read back Thursday's promise" (on a callback) | `READ_PRIOR` |
 | "add ...", "note that ..." | `ADD` |
 | "that's wrong", "change ..." | `CORRECT` |
 | "leave", "goodbye", "hang up" | `LEAVE` |
@@ -187,6 +199,20 @@ Match commands with keyword rules. If nothing matches, treat it as `RECAP`.
 ### 4.4 Missing details
 
 Ask for at most one per recap, in this order: due date, reference number, rep's first name. Do not ask twice for something they declined to give.
+
+Either participant may correct a recap during the 12-second reply window. If several items could match, ask which one.
+
+### 4.5 Second call on a callback (F15)
+
+Only if reverse merging passes milestone 0.
+
+1. The user asks the agent to wait, then adds the company herself.
+2. The agent stays silent through hold music and menus, with no 45-second reminder and no extraction.
+3. On command it introduces itself again. Any earlier disclosure does not carry over.
+4. It reads only the promise the user asks for, after permission.
+5. A new promise is linked to the old one. Never rewrite the original deadline or outcome.
+
+If reverse merging is unreliable, end the call after the private read-back. The user repeats the facts herself, and the agent must not claim to have heard that conversation.
 
 ---
 
@@ -221,7 +247,7 @@ flowchart LR
 | 1 | Python 3.12+, FastAPI, async | The API is I/O bound, and Twilio's Gemini and Python samples use it |
 | 2 | Conversation Relay directly, not Agent Connect | We need exact control of silence. Agent Connect is built around replying to each message. Both are recommended options for the hackathon |
 | 3 | Postgres is the source of truth | Due dates and callback state must be exact and transactional |
-| 4 | Conversation Memory holds a copy of finished promises | It powers "this has happened before". Its writes are asynchronous, so never use it for state |
+| 4 | Conversation Memory holds a minimal copy of finished promises (P1) | It powers "this has happened before". Its writes are asynchronous, so never use it for state or to retrieve the promise linked to a callback |
 | 5 | Follow-up jobs live in Postgres, claimed with `FOR UPDATE SKIP LOCKED` | Survives restarts without adding a queue service |
 | 6 | Extraction runs in the background during the call | The recap can start immediately when asked |
 | 7 | Recaps use templates, not free LLM text | Predictable, fast and testable |
@@ -229,15 +255,23 @@ flowchart LR
 
 ### Repo structure
 
+Shared files and the standalone frontend are at the repository root. Python paths in this guide are relative to `backend/`.
+
 ```text
 .
 ├── AGENTS.md                     # this file
 ├── README.md                     # for judges: what, demo, architecture, setup, metrics
 ├── LICENSE
+├── .gitignore
+├── .github/workflows/ci.yml
+├── docs/{refined-idea,architecture,twilio-findings,privacy,runbook,ideas}.md
+├── frontend/                     # static landing page and interactive demo
+└── backend/                      # Python project, detailed below
+
+backend/
 ├── pyproject.toml, uv.lock
 ├── Dockerfile, docker-compose.yml
-├── .env.example, .gitignore
-├── .github/workflows/ci.yml
+├── .env.example
 ├── alembic/                      # database migrations
 ├── app/
 │   ├── main.py                   # create_app(): wiring only
@@ -278,8 +312,7 @@ flowchart LR
 ├── prompts/extract_promises.md
 ├── evals/                        # 20 scripted calls and the runner
 ├── scripts/setup_twilio.py       # idempotent setup, prints a plan first
-├── tests/{unit,integration,replay}/
-└── docs/{architecture,twilio-findings,privacy,runbook,ideas}.md
+└── tests/{unit,integration,replay}/
 ```
 
 ---
@@ -427,7 +460,7 @@ def merged_call_twiml(
 **To Twilio**
 
 ```json
-{"type": "text", "token": "I heard a refund of forty dollars.", "last": true}
+{"type": "text", "token": "I heard you'll get an email by noon Friday.", "last": true}
 {"type": "config", "language": {"code": "en-US", "voice": "<voice id>"}}
 {"type": "end", "handoffData": "{\"reason\":\"objection\"}"}
 ```
@@ -511,16 +544,21 @@ The SDK call blocks, so run it with `asyncio.to_thread` in async code.
 
 Detection adds a pause after the person answers. Measure it. If it feels awkward, test asynchronous detection.
 
-**Flow:** opening → "Is now a good time?" → question → outcome.
+**Flow:** generic opening → right person and good time → question → outcome.
 
 | Answer | Result |
 |---|---|
-| It arrived | Mark `kept`, thank them, end |
-| It did not | Mark `broken`, read the facts, offer to repeat slowly, offer a new reminder |
-| Not yet, or not now | Ask when to call back, then reschedule |
-| Partly | Record what is still owed as a new promise |
+| It happened | Mark `kept` for only the outcome being checked, thank them |
+| It did not | Mark `broken`; give the company if known, action, date and corrected reference; offer a slower repeat |
+| Only part of it | Mark `partial`; record what arrived and keep the missing part open |
+| Not checked, or not now | Leave the result unknown; ask when to call back; never silently reschedule |
+| They gave another date | Record it as "you told me", keep the earlier outcome and clarify the new date |
 | Wrong person | Apologise, give no details, turn off callbacks for that number |
 | "Stop calling me" | Withdraw consent and cancel every job |
+
+Closing an email or a reply does not mean the underlying service happened. Never mark the ride completed because the email arrived.
+
+**Reverse merge (F15):** `time_limit=300` is too short for hold queues. After reverse merging is tested, evaluate up to 1200 seconds within spend limits. The follow-up uses `interruptible="any"`, which a merged call cannot tolerate. `[VERIFY]` whether it can switch to keypad-only during the call.
 
 **Worker rules**
 
@@ -528,14 +566,15 @@ Detection adds a pause after the person answers. Measure it. If it feels awkward
 2. Check consent, calling hours (9:00 to 20:00 in the user's timezone), attempt count and daily limits again.
 3. Set `dialing` and commit **before** calling Twilio. Creating a call is not idempotent.
 4. If the worker crashes while a job is `dialing`, search Twilio for a matching call before doing anything else. Never redial blindly.
-5. Make at most two attempts, at least three hours apart. After that, mark it `unreached` and stop.
-6. Ignore duplicate or out-of-order status callbacks.
+5. Make at most one retry, at least three hours later, only if it is still useful and allowed. After that, mark it `unreached` and stop. A number that has not yet answered and agreed to more gets one callback per day (section 10); the stricter cap wins.
+6. Count every dial attempt toward spend limits.
+7. Ignore duplicate or out-of-order status callbacks.
 
 ### 7.6 Conversation Memory
 
 **What it does for users:** on a follow-up or new call with the same company, the agent can say "This is the second time they've promised this."
 
-Twilio says Conversation Memory is not meant for sensitive information about individuals. Store a minimal sentence: no reference numbers, names, health details or account data.
+Twilio says Conversation Memory is not meant for sensitive information about individuals. Store a minimal sentence: no reference numbers, names, health or accessibility details, or account data. It is P1 and optional.
 
 | Step | Request |
 |---|---|
@@ -605,7 +644,7 @@ def recall_history(client: Client, *, store_id: str, profile_id: str, company: s
 
 1. Redact card-like and SSN-like numbers from each final prompt **before** storing it in memory or sending it to the LLM.
 2. Add it to an in-memory buffer holding the last 10 minutes.
-3. Start background extraction 1.5 seconds after the last final prompt, or at once if it contains a cue such as "refund", "by Friday", "we'll send" or "within". Run one extraction at a time.
+3. Start background extraction 1.5 seconds after the last final prompt, or at once if it contains a cue such as "refund", "by noon", "we'll send", "reply by" or "within". Run one extraction at a time.
 4. Send the LLM the buffer and the current promise list. It returns the full updated list as structured JSON.
 5. Run the grounding check, merge the results and save.
 6. On the wake phrase, speak from the latest saved list straight away. If extraction is still running, say "One moment", wait up to 1.5 seconds, then answer.
@@ -622,12 +661,16 @@ def recall_history(client: Client, *, store_id: str, profile_id: str, company: s
   "promises": [
     {
       "existing_id": "string or null",
+      "replaces_id": "string or null",
       "company": "string or null",
+      "party": "company | user | unclear",
+      "kind": "commitment | requirement | accepted_task",
       "action": "refund | payment | callback | visit | delivery | document | fix | other",
-      "what": "a refund of forty dollars",
-      "amount_minor": 4000,
-      "currency": "USD",
-      "due_text": "by Friday",
+      "what": "an email showing a van with a ramp is assigned",
+      "success_test": "the email names the ramp van",
+      "amount_minor": null,
+      "currency": null,
+      "due_text": "by noon tomorrow",
       "reference": "string or null",
       "rep_first_name": "string or null",
       "conditions": "string or null",
@@ -639,7 +682,7 @@ def recall_history(client: Client, *, store_id: str, profile_id: str, company: s
 }
 ```
 
-**What counts as a promise:** the company commits to a specific future action. Leave out questions, things the user will do, general policy and offers nobody accepted. Keep hedged statements such as "should be about a week", but say so: "They said probably by next Friday."
+**What counts as a promise:** the company commits to a specific, checkable future action. Also keep what the company requires from the customer, as a `requirement`, with its deadline and conditions. Leave out questions, general policy, and offers or capabilities ("we can request a van") that nobody accepted. A promise to *start* processing is not a promise that money arrives. Keep hedged statements such as "should arrive Friday", and say they were hedged.
 
 ### 8.3 Grounding check
 
@@ -658,8 +701,21 @@ Reject or blank a field when:
 - Handle weekdays, "tomorrow", "end of the month", explicit dates, "in 3 days" and "5 to 7 business days" (use the later number).
 - If a phrase is ambiguous, such as "next Friday" or "soon", leave the date empty and ask.
 - Always read back the full date: "Friday the first of January".
-- Schedule the follow-up for 10:00 local time on the due date, or the next morning for "by end of day".
-- Guess the timezone from the phone number. If the number covers several timezones, ask during the first follow-up.
+- Guess the timezone from the phone number. If it covers several timezones, clarify before scheduling.
+
+**When to check**
+
+| Situation | Rule |
+|---|---|
+| Explicit time, such as noon | One hour later, if still useful and permitted |
+| Date only | The next morning at 10:00 local |
+| Waiting until morning would miss a stated cutoff | Check progress that afternoon if permitted; don't call an unexpired promise broken |
+| Customer action due soon | Mention it before the cutoff; if the normal check is too late, ask about an earlier one |
+| Ambiguous date, timezone or conflicting deadlines | Clarify before scheduling |
+| No permitted window before the cutoff | Say so; don't promise a call |
+| No answer | See the retry rule in section 7.5 |
+
+Calls stay within 9:00 to 20:00 local. Consent, caps, country limits and the kill switch override every schedule, including practice.
 
 ### 8.5 Tested helper code
 
@@ -727,11 +783,11 @@ Redaction catches numbers written as digits. It misses numbers transcribed as wo
 | `users` | `id`, `phone_hash` (unique), `phone_encrypted`, `timezone`, `language`, `memory_profile_id`, `created_at` |
 | `consents` | `id`, `user_id`, `kind` (`callback`), `granted`, `script_version`, `call_sid`, `created_at`. Append only |
 | `call_sessions` | `id`, `user_id`, `call_sid` (unique), `relay_session_id`, `kind` (`witness`, `practice`, `followup`), `state`, `token_hash`, `announced_at`, `ended_at`, `end_reason` |
-| `promises` | `id`, `user_id`, `session_id`, `company`, `action`, `what`, `amount_minor`, `currency`, `due_text`, `due_at`, `reference_encrypted`, `rep_first_name`, `conditions`, `certainty`, `status`, `read_back_at`, `created_at`, `updated_at` |
+| `promises` | `id`, `user_id`, `session_id`, `replaces_promise_id`, `company`, `party`, `kind`, `action`, `what`, `success_test`, `amount_minor`, `currency`, `due_text`, `due_at`, `reference_encrypted`, `rep_first_name`, `conditions`, `certainty`, `status`, `read_back_at`, `created_at`, `updated_at` |
 | `promise_events` | `id`, `promise_id`, `type`, `data`, `created_at`. Append only |
 | `followup_jobs` | `id`, `promise_id`, `run_at`, `status`, `attempt`, `call_sid`, `last_error`. Unique on (`promise_id`, `attempt`, `run_at`) |
 
-**Promise status:** `heard` → `read_back` → `due` → `kept` or `broken`. Also `cancelled` and `unreached`.
+**Promise status:** `heard` → `read_back` → `due` → `kept`, `partial` or `broken`. Also `cancelled` and `unreached`. An unchecked result stays `due`. `promise_events` records corrections and whether a fact was heard or user-reported.
 
 **Job status:** `scheduled` → `dialing` → `in_progress` → `done`. Also `failed`, `cancelled`, `unreached`.
 
@@ -750,11 +806,12 @@ Redaction catches numbers written as digits. It misses numbers transcribed as wo
 | Faked caller ID used to hear someone's promises | Never read stored promises on an inbound call. Ring the number back (F12) |
 | Toll fraud and bill shock | Country allowlist, geographic permissions, call time limits, 5 inbound sessions per number per day, a global daily cap and usage triggers |
 | Prompt injection spoken on the call | LLM has no tools, strict schema, grounding check, template speech |
-| Sensitive data | Redaction, no audio, no stored transcripts, encrypted phone and reference fields |
+| Sensitive data | Redaction, no audio, no stored transcripts, encrypted phone and reference fields. Keep a service requirement only as far as the check needs it, never a diagnosis, family history or event details |
 | Leaked secrets | `.env` ignored, secret scanning in CI, host-managed secrets |
 
 **`[LEGAL]` Review before anyone outside the test group uses it**
 
+- Disclosure is not a substitute for consent.
 - Some places require everyone's consent to record, monitor or transcribe a call. Live transcription may count even though we keep no audio.
 - Automated or AI-voice calls may need prior consent and have rules on hours, disclosure and opting out.
 - Privacy law may apply to phone numbers and details about a parent or a company employee.
@@ -780,19 +837,26 @@ For the video, a friend plays a fictional company. Do not use real company names
 - Nothing said before the announcement reaches the LLM, database or logs.
 - An objection during the announcement, listening and recap leads to deletion and exit.
 - A wake phrase repeated in ten partial messages causes one recap.
-- "Forty" corrected to "fifty" leaves one promise, not two.
+- A reference corrected from 4729 to 4792 leaves one promise, with no other field changed.
+- "Reply yes by four" is stored as a requirement, not as a task the user accepted.
+- "The email just says ride booked" records `partial`, not `kept`.
+- Nothing from an earlier call is read on a callback merge before a fresh introduction and permission.
 - Two workers never place two calls for one job.
 - A crash after `dialing` does not redial.
 - "Hey man, gold card" does not trigger a wake phrase such as "hey marigold".
 
-**The 20 scripted calls** should include one promise, several promises, none, a hedged promise, a corrected amount, an ambiguous date, a conditional promise, a reference number spelled out, a transfer to a second rep, hold music, a user promise that is not the company's, spoken prompt injection, an objection, and heavy crosstalk.
+**The 20 scripted calls** should include one promise, several promises, none, a hedged promise, a corrected amount and reference, an ambiguous date, a conditional promise, a customer requirement, an offer that is not a promise, misleading partial success, a reference number spelled out, a transfer to a second rep, hold music, spoken prompt injection, an objection, and heavy crosstalk.
 
 **Published metrics**
 
 | Metric | Target | How it is measured |
 |---|---|---|
-| Promises captured correctly | At least 90% | Company, action, amount and due date all correct |
-| Invented details | 0 | Anything not in the script |
+| Commitments captured correctly | At least 90% | Action, party, conditions, amount and date all correct, including calls with no promise |
+| Invented details | 0 | Anything not in the script or an explicit user report |
+| Single-item edits correct | At least 95% | The intended field changes once; others stay intact |
+| Duplicate callbacks | 0 | Two workers, repeated events, crash while dialling |
+| Objections handled | 100% | Deletion and exit during announcement, listening and recap |
+| Unaided practice completion | At least 90% | First-time testers who finish through the callback |
 | Spoke when it should not | 0 | Speech without a wake phrase or objection |
 | Wake to first text sent | Under 300 ms, median | Our logs |
 | Wake to audible speech | Under 1.5 s, median | From recordings of consented test calls, made outside the app |
@@ -840,7 +904,7 @@ CALLBACKS_ENABLED=true          # kill switch
 
 **Alerts:** any signature failure spike, WebSocket error, failed job, jobs overdue by 10 minutes, or 80% of the daily call cap.
 
-**CI:** ruff, mypy, pytest with Postgres, migration check, secret scan, Docker build. Evals run manually because they cost money.
+**CI:** ruff, ty, pytest with Postgres, migration check, secret scan, Docker build. Evals run manually because they cost money.
 
 ---
 
@@ -848,12 +912,12 @@ CALLBACKS_ENABLED=true          # kill switch
 
 | # | Dates | Build | Exit test |
 |---|---|---|---|
-| 0 | 26 to 30 Dec | **Merged-call spike.** Minimal app that logs prompts and speaks on the wake phrase | See below |
-| 1 | 31 Dec to 4 Jan | Repo, CI, database, state machine, announcement, wake phrase, objection (F1, F2, F3, F6) | Replay tests pass; a real merged call works |
-| 2 | 5 to 9 Jan | Extraction, grounding, recap, corrections (F4, F5) | 15 of 20 scripted calls fully correct |
-| 3 | 10 to 13 Jan | Consent, worker, follow-up call, outcomes (F7, F9) | A real follow-up arrives and "it didn't" reads the facts |
-| 4 | 14 to 17 Jan | Practice mode, Memory recall, hosting, limits (F8, F10) | A stranger calling alone finishes the loop unaided |
-| Freeze | 17 Jan | No new features | All P0 features done |
+| 0 | 27 to 30 Dec | **Merged-call spike.** Minimal app that logs prompts and speaks on the wake phrase, tested in both merge directions | See below |
+| 1 | 31 Dec to 4 Jan | Licence visibility, hosting basics, CI, database, state machine, introduction, silence, objection (F1, F2, F3, F6) | Replay tests pass; a real merged call works |
+| 2 | 5 to 9 Jan | Two-sided extraction, grounding, date rules, recap, corrections (F4, F5) | 15 of 20 scripted calls fully correct (interim gate) |
+| 3 | 10 to 13 Jan | Consent, worker, follow-up call, outcomes, retry, voicemail, opt-out (F7, F9) | A real callback recognises the incomplete email and reads the corrected reference |
+| 4 | 14 to 17 Jan | Practice mode, deployment and spend limits first (F8). Start F15 only if these pass by 15 Jan and reverse merging works | A new tester completes practice unaided |
+| Freeze | 17 Jan | No new features; cut unproven extras | All P0 tests pass |
 | 5 | 18 to 22 Jan | Real-call fixes, metrics, README, diagram, video | Metrics published; video under 3 minutes |
 | 6 | 23 to 24 Jan | Submit a day early, tag the release, disable auto-deploy | Submission checklist complete |
 
@@ -868,10 +932,18 @@ Use two phones and a consenting friend. Repeat on at least two carriers and on b
 - [ ] The wake phrase works from both voices, and while the other person is talking
 - [ ] Keypresses arrive after merging
 - [ ] The agent can leave without ending the other two people's call
+- [ ] The announcement plays through and the agent reports when it finishes
+- [ ] Reverse merge: a company can be added to a call the agent placed, with both voices heard
 - [ ] WebSocket signature validation passes
 - [ ] The `[VERIFY]` items in section 7 are settled
 
-**If both voices are not transcribed or both people cannot hear the agent, stop and tell the owner.** The fallback is a Twilio conference: the user calls our number, and the app dials the other person and joins the agent. It loses the "merge into any call" story, so it is the owner's decision.
+| Observed result | Decision |
+|---|---|
+| Both merge directions work | Build the core loop and protect the second-call demo (F15) |
+| Only adding the AI works | Give facts privately; don't present a second merged call as supported |
+| Adding the AI fails, a voice is missing, or a person cannot hear it | **Stop and tell the owner** |
+
+The fallbacks are a Twilio-hosted conference (the app dials the other person and joins the agent) or a post-call reporting flow, which loses live correction and must say "you told me". The choice is the owner's.
 
 ---
 
@@ -879,12 +951,14 @@ Use two phones and a consenting friend. Repeat on at least two carriers and on b
 
 Judges will call alone, so this is part of the product.
 
-1. The caller presses 2.
-2. The agent says: "I'll play a company rep, then switch back. Ask me about your refund."
-3. A `config` message switches to the rep's voice. The rep gives scripted lines with a promise, an amount and a due day.
-4. The caller says the wake phrase. The voice switches back and the witness gives its recap.
-5. The caller corrects it, or gives a reference number.
-6. The agent says: "For this demo I'll call you in one minute instead of on Friday. Is that okay?" Only a yes schedules the call.
+The judge needs one phone and about two minutes, with no account or second person.
+
+1. The caller presses 2. The agent says this is a simulation and it will play a fictional transport rep.
+2. A `config` message switches to the rep's voice. The rep gives the ramp-van promise, noon deadline, reply condition and reference 4729, using dates relative to today.
+3. The agent prompts for the wake phrase, switches back and reads the extracted notes.
+4. It invites the caller to correct the reference to 4792, and reads back only the change.
+5. It asks: "For this demo, may I call this number in one minute instead of waiting until tomorrow?" Only a clear yes schedules the call. Explain if calling limits prevent it.
+6. On the callback the caller says "The email just says ride booked." The agent records a partial result and reads 4792.
 
 **Implementation notes**
 
@@ -904,19 +978,27 @@ Judges will call alone, so this is part of the product.
 - [ ] Architecture diagram
 - [ ] Public YouTube video under 3 minutes, in English or with English subtitles, showing a real call
 - [ ] Project name chosen by a human
-- [ ] Interviews with three people who make these calls, quoted with permission, as evidence of impact
+- [ ] Interviews with three people who manage services for someone else: the last promise that fell through, how they found out, what they repeated and when they could still have acted. Quote only with permission
+- [ ] By 14 January, those testers try the flow without coaching
+- [ ] Solo and two-person test instructions
+- [ ] Official rules, FAQ and credit availability rechecked
 - [ ] Phone number tested from a phone that has never called it
 
 **Video outline**
 
 | Time | Shot |
 |---|---|
-| 0:00 to 0:15 | On a live call: "Forty dollars, by Friday." Wake phrase. The agent reads it back |
-| 0:15 to 0:35 | The problem and who it is for |
-| 0:35 to 1:25 | Full merged call: announcement, silence, recap, correction |
-| 1:25 to 2:00 | The follow-up call arrives. "It didn't come." The agent reads the facts |
-| 2:00 to 2:35 | How Conversation Relay, outbound calls and Conversation Memory work together |
-| 2:35 to 2:50 | Measured results and the number to call |
+| 0:00 to 0:10 | "The email came." Cut to the agent asking whether it specifies a ramp |
+| 0:10 to 0:25 | Saturday's wedding and Friday's 4 pm reply deadline |
+| 0:25 to 0:55 | A real merge, disclosure, and silence while the rep speaks |
+| 0:55 to 1:20 | Read back both parts and correct 4729 to 4792 live |
+| 1:20 to 1:45 | Labelled time jump; the actual callback and the incomplete email |
+| 1:45 to 2:15 | Recall with a new rep if tested, otherwise Asha using the private read-back herself |
+| 2:15 to 2:30 | What was resolved and what is still unknown; don't imply the AI arranged the ride |
+| 2:30 to 2:45 | Architecture and measured results, including one limitation |
+| 2:45 to 2:55 | The live number and "Press 2 to practise" |
+
+**Opening line:** "Asha's dad has a ride to her wedding. The booking is real. The van with a ramp is still just a promise."
 
 ---
 

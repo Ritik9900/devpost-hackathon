@@ -51,11 +51,10 @@ class _JsonFormatter(logging.Formatter):
 
 
 def configure_logging(level: int = logging.INFO) -> None:
-    if any(getattr(h, "_app_json", False) for h in logger.handlers):
+    if any(isinstance(h.formatter, _JsonFormatter) for h in logger.handlers):
         return
     handler = logging.StreamHandler(sys.stdout)
     handler.setFormatter(_JsonFormatter())
-    handler._app_json = True  # type: ignore[attr-defined]
     logger.addHandler(handler)
     logger.setLevel(level)
     logger.propagate = False
