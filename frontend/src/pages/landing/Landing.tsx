@@ -1,111 +1,90 @@
-import { Link } from 'react-router-dom';
+import { Link, useLocation } from 'react-router-dom';
 import { ButtonLink } from '../../components/Button';
 import { Header } from '../../components/Header';
 import { Footer, PageTitle } from '../../components/Page';
-import { config } from '../../config';
+import { isLive } from '../../services';
 import { useAuth } from '../../state/authContext';
-import { CallStory } from './CallStory';
+import { CallDemo } from './CallDemo';
+import { selectedStory } from './stories';
+import hills from './hills.svg';
 import styles from './Landing.module.css';
-
-const STEPS = [
-  {
-    title: '1. Call a company',
-    text: 'Pick a situation. A simulated representative answers, and you can speak or tap your replies.',
-  },
-  {
-    title: '2. Bring in the witness',
-    text: 'It introduces itself, then goes quiet. Ask what it heard and correct any detail while everyone is still there.',
-  },
-  {
-    title: '3. Answer the follow-up',
-    text: 'A minute later it rings you in the browser to ask whether the promise was kept.',
-  },
-];
-
-const NUMBERS = [
-  { name: 'From', number: config.numbers.from, who: 'You, speaking from this browser' },
-  { name: 'To', number: config.numbers.to, who: 'The company, played by a second voice' },
-  { name: 'Witness', number: config.numbers.witness, who: 'The AI, silent until someone asks' },
-];
-
-const MANNERS = [
-  { title: 'It announces itself', text: 'Nothing said before the introduction is noted.' },
-  { title: 'It leaves when asked', text: 'If anyone objects, it deletes its notes and hangs up.' },
-  { title: 'It keeps promises, not audio', text: 'Captions disappear when the call ends.' },
-  { title: 'It never speaks for you', text: 'No negotiating, no advice, no agreeing to anything.' },
-];
 
 export function Landing() {
   const { user } = useAuth();
+  const { search } = useLocation();
+  const story = selectedStory(new URLSearchParams(search).get('story'));
+  const destination = `/call/new?story=${isLive && story.scenarioId === 'appointment' ? 'wedding' : story.id}`;
   return (
     <>
       <PageTitle>A promise made. A promise kept?</PageTitle>
       <Header onSky />
       <main id="main">
         <div className={styles.hero}>
+          <img src={hills} alt="" width="1440" height="460" />
           <div className={`wrap ${styles.pitch}`}>
             <h1>
               A promise made. <span>A promise kept?</span>
             </h1>
-            <div className={styles.offer}>
-              <p>
-                Add an AI witness to your phone call. It listens quietly, reads back what was promised, then calls you
-                to check what actually happened.
-              </p>
-              <div className={styles.actions}>
-                <ButtonLink to={user ? '/call/new' : '/signup'}>Start a test call</ButtonLink>
-                <Link to="/guide">Read the guide</Link>
-              </div>
-              <small>Runs in your browser. No phone needed.</small>
-            </div>
+            <p>
+              Add an AI witness to your call. It listens quietly, reads back what each side needs to do, then calls
+              you to check what happened.
+            </p>
+            <ButtonLink to={{ pathname: '/', search, hash: '#demo' }}>Try the demo</ButtonLink>
+            <small>Four stories. No account or microphone needed.</small>
           </div>
         </div>
 
-        <CallStory />
+        <CallDemo />
 
-        <section className={`wrap ${styles.section}`}>
-          <h2>Try the whole thing in about three minutes</h2>
-          <ol className={styles.steps}>
-            {STEPS.map(({ title, text }) => (
-              <li key={title}>
-                <h3>{title}</h3>
-                <p>{text}</p>
+        <div className={`wrap ${styles.info}`}>
+          <section id="how-it-works">
+            <h2>How it works</h2>
+            <ol className={styles.steps}>
+              <li>
+                <h3>Merge the call</h3>
+                <p>Ask everyone first. In the demo, the witness introduces itself as soon as you add it.</p>
               </li>
-            ))}
-          </ol>
-        </section>
-
-        <section className={`wrap ${styles.section} ${styles.sides}`}>
-          <div className={styles.lead}>
-            <h2>Three numbers, one call</h2>
-            <p>The simulator joins three Twilio numbers. You can see which one is speaking at every moment.</p>
-          </div>
-          <dl className={styles.numbers}>
-            {NUMBERS.map(({ name, number, who }) => (
-              <div key={name}>
-                <dt>
-                  <span>{name}</span>
-                </dt>
-                <dd className="mono">{number}</dd>
-                <dd>{who}</dd>
-              </div>
-            ))}
-          </dl>
-        </section>
-
-        <section className={`wrap ${styles.section} ${styles.sides}`}>
-          <div className={styles.lead}>
-            <h2>A witness with manners</h2>
-          </div>
-          <ul className={styles.manners}>
-            {MANNERS.map(({ title, text }) => (
-              <li key={title}>
-                <b>{title}</b>
-                {text}
+              <li>
+                <h3>Check the details</h3>
+                <p>Review promises and deadlines privately after the call.</p>
               </li>
-            ))}
-          </ul>
-        </section>
+              <li>
+                <h3>Get a follow-up</h3>
+                <p>Opt in to a callback. If something’s missing, get the facts for your next call.</p>
+              </li>
+            </ol>
+            <p className={styles.test}>
+              <Link to={user ? destination : '/signup'} state={user ? undefined : { from: destination }}>Start a test call</Link>
+              {!user && ' with a free account.'}
+            </p>
+          </section>
+          <section id="privacy" className={styles.privacy}>
+            <h2>Privacy</h2>
+            <div>
+              <details>
+                <summary>What does this demo collect?</summary>
+                <p>
+                  All four stories are fictional. Your replies stay on this page. The demo doesn’t use your microphone,
+                  save notes or call anyone.
+                </p>
+              </details>
+              <details>
+                <summary>What does the witness keep on a test call?</summary>
+                <p>
+                  It starts taking notes after its introduction. It keeps promises, not audio or captions.
+                </p>
+              </details>
+              <details>
+                <summary>What happens if someone objects?</summary>
+                <p>The witness deletes the notes from that call and leaves.</p>
+              </details>
+              <details>
+                <summary>Can I stop follow-up calls?</summary>
+                <p>Yes. Say “stop calling me” on a follow-up. <Link to="/guide#privacy">More about privacy</Link></p>
+              </details>
+            </div>
+          </section>
+        </div>
       </main>
       <Footer />
     </>

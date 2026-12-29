@@ -2,6 +2,7 @@
 import type { ReactNode } from 'react';
 import { Link } from 'react-router-dom';
 import { config } from '../config';
+import { isLive } from '../services';
 import { Header } from './Header';
 import styles from './Page.module.css';
 
@@ -13,11 +14,14 @@ export function Footer() {
   return (
     <footer className={styles.footer}>
       <div className={`wrap ${styles.footerRow}`}>
-        <span>Twilio Voice AI Hackathon</span>
-        <span className={styles.links}>
-          <Link to="/guide#privacy">Privacy</Link>
+        <p>Twilio Voice AI Hackathon</p>
+        <nav aria-label="Footer">
+          <Link to="/guide">User guide</Link>
+          <Link to="/under-the-hood">Technology</Link>
+          <Link to="/#privacy">Privacy</Link>
+          {isLive && <Link to="/by-phone">Phone lookup</Link>}
           <a href={config.repositoryUrl}>Code on GitHub</a>
-        </span>
+        </nav>
       </div>
     </footer>
   );

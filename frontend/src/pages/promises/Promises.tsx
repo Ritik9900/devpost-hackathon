@@ -1,58 +1,83 @@
 /** Every promise from the last day, with its history and the next useful action. */
 import { useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate, useSearchParams } from 'react-router-dom';
 import { Button, ButtonLink } from '../../components/Button';
 import { ConfirmDialog } from '../../components/ConfirmDialog';
-import { Notice } from '../../components/Notice';
 import { Page } from '../../components/Page';
+import { SCENARIO_ICONS } from '../../components/scenarioIcons';
 import { STATUS_WORDS, statusTone } from '../../components/status';
 import { StatusRing } from '../../components/StatusRing';
 import { config } from '../../config';
 import { formatDue, formatShortDay, formatTime } from '../../domain/dates';
 import type { HistoryEntry, PromiseRecord } from '../../domain/types';
 import { isLive } from '../../services';
-import { Icon } from '../../components/ui/Icon';
+import { Card } from '../../components/ui/Card';
+import { EmptyState } from '../../components/ui/EmptyState';
+import { Icon, type IconName } from '../../components/ui/Icon';
+import { PageHeader } from '../../components/ui/PageHeader';
 import { dateTime, relativeTime } from '../../components/ui/time';
 import { Toast } from '../../components/ui/Toast';
 import { useToast } from '../../components/ui/useToast';
 import { useWorkspace } from '../../state/workspaceContext';
 import styles from './Promises.module.css';
 
-const GROUPS: { name: string; holds: (promise: PromiseRecord) => boolean }[] = [
-  { name: 'Needs another call', holds: ({ status }) => status === 'partial' || status === 'broken' },
-  { name: 'Waiting', holds: ({ status }) => status === 'waiting' },
-  { name: 'Closed', holds: ({ status }) => status === 'kept' },
+const GROUPS: { id: string; name: string; icon: IconName; holds: (promise: PromiseRecord) => boolean }[] = [
+  { id: 'attention', name: 'Needs attention', icon: 'alert', holds: ({ status }) => status === 'partial' || status === 'broken' },
+  { id: 'waiting', name: 'Waiting', icon: 'clock', holds: ({ status }) => status === 'waiting' },
+  { id: 'kept', name: 'Kept', icon: 'check', holds: ({ status }) => status === 'kept' },
 ];
 
-export function Promises() {
-  const { promises, removePromise, clearPromises } = useWorkspace();
-  const [pickedId, setPickedId] = useState<string | null>(null);
-  const [confirming, setConfirming] = useState(false);
+const dueAt = (promise: PromiseRecord) => promise.notes.due?.at ?? '';
 
-  const groups = GROUPS.map(({ name, holds }) => ({ name, items: promises.filter(holds) })).filter(
-    ({ items }) => items.length > 0,
-  );
-  const picked = promises.find(({ id }) => id === pickedId) ?? groups[0]?.items[0] ?? null;
+export function Promises() {
+  const { promises, removePromise } = useWorkspace();
+  const [query, setQuery] = useSearchParams();
+  const filter = GROUPS.find(({ id }) => id === query.get('status'))?.id ?? null;
+  const totals = GROUPS.map(({ holds, ...group }) => ({
+    ...group,
+    items: promises.filter(holds).sort((a, b) => group.id === 'kept' ? 0
+      : (dueAt(a) || '\uffff').localeCompare(dueAt(b) || '\uffff')),
+  }));
+  const groups = totals.filter(({ id, items }) => items.length > 0 && (!filter || filter === id));
+  const visible = groups.flatMap(({ items }) => items);
+  const opened = visible.find(({ id }) => id === query.get('show'));
+  const picked = opened ?? visible[0];
+
+  function choose(id: string | null) {
+    const next = new URLSearchParams(query);
+    if (id) next.set('show', id);
+    else next.delete('show');
+    setQuery(next, { replace: true });
+  }
 
   return (
     <Page title="Promises">
-      <div className={styles.top}>
-        <div>
-          <h1>What were you promised?</h1>
-          <p>
-            From your test calls. Deleted after {config.testDataHours} hours.{' '}
-            {promises.length > 0 && (
-              <Button look="text" onClick={() => setConfirming(true)}>
-                Delete everything now
-              </Button>
-            )}
-          </p>
+      <PageHeader
+        title="My promises"
+        description="What companies told you they would do, and whether it happened."
+      />
+
+      {promises.length > 0 && (
+        <div className={styles.tiles} role="group" aria-label="Filter by outcome" data-detail={Boolean(opened)}>
+          <Button size="small" look={filter ? 'darkOutline' : 'primary'} aria-pressed={!filter} onClick={() => setQuery({})}>
+            All promises
+          </Button>
+          {totals.map(({ id, name, icon, items }) => (
+            <Button
+              key={id}
+              size="small"
+              look={filter === id ? 'primary' : 'darkOutline'}
+              aria-pressed={filter === id}
+              onClick={() => setQuery({ status: id })}
+            >
+              <Icon name={icon} size={16} /> {name} ({items.length})
+            </Button>
+          ))}
         </div>
-        {picked && <ButtonLink to="/call/new">Start a test call</ButtonLink>}
-      </div>
+      )}
 
       {picked ? (
-        <div className={styles.columns}>
+        <div className={styles.columns} data-detail={Boolean(opened)}>
           <div className={styles.lists}>
             {groups.map(({ name, items }) => (
               <section key={name}>
@@ -63,7 +88,7 @@ export function Promises() {
                       <Row
                         promise={promise}
                         picked={promise.id === picked.id}
-                        onPick={() => setPickedId(promise.id)}
+                        onPick={() => choose(promise.id)}
                       />
                     </li>
                   ))}
@@ -71,25 +96,32 @@ export function Promises() {
               </section>
             ))}
           </div>
-          <Details key={picked.id} promise={picked} onDelete={() => removePromise(picked.id)} />
+          <div className={styles.detailPane}>
+            <Button className={styles.backToList} look="text" onClick={() => choose(null)}>Back to promises</Button>
+            <Details key={picked.id} promise={picked} onDelete={() => removePromise(picked.id)} />
+          </div>
         </div>
       ) : (
-        <Notice title="Nothing promised yet" actions={<ButtonLink look="dark" to="/call/new">Start a test call</ButtonLink>}>
-          Make a test call, and the promises you hear will be listed here.
-        </Notice>
+        <Card>
+          <EmptyState
+            icon="note"
+            title={filter ? 'No promises with this status' : 'Nothing promised yet'}
+            action={
+              filter ? <Button onClick={() => setQuery({})}>See all promises</Button> : <ButtonLink to="/call/new">
+                <Icon name="phone" size={18} />
+                Start a test call
+              </ButtonLink>
+            }
+          >
+            {filter ? 'Choose another status to see more promises.' : 'Make a test call to see the promises here.'}
+          </EmptyState>
+        </Card>
       )}
 
-      {confirming && (
-        <ConfirmDialog
-          title="Delete all your test data?"
-          confirm="Delete everything"
-          cancel="Keep it"
-          onClose={() => setConfirming(false)}
-          onConfirm={clearPromises}
-        >
-          This removes every promise and cancels any follow-up call. You can’t undo it.
-        </ConfirmDialog>
-      )}
+      <p className={styles.retention}>
+        <Icon name="lock" size={16} />
+        Promises from test calls are deleted after {config.testDataHours} hours.
+      </p>
     </Page>
   );
 }
@@ -103,13 +135,18 @@ function Row({ promise, picked, onPick }: { promise: PromiseRecord; picked: bool
   }
   return (
     <button type="button" className={styles.row} aria-pressed={picked} onClick={onPick}>
-      <StatusRing status={status} />
+      <span className={styles.rowIcon}>
+        <Icon name={SCENARIO_ICONS[promise.scenarioId]} size={20} />
+      </span>
       <span className={styles.rowMain}>
         <b>{notes.what}</b>
         <span>{company}</span>
       </span>
       <span className={styles.rowEnd}>
-        <b style={{ color: statusTone(status) }}>{STATUS_WORDS[status]}</b>
+        <b style={{ color: statusTone(status) }}>
+          <StatusRing status={status} size={14} />
+          {STATUS_WORDS[status]}
+        </b>
         <span>{detail}</span>
       </span>
     </button>
@@ -121,8 +158,11 @@ function Details({ promise, onDelete }: { promise: PromiseRecord; onDelete: () =
   const navigate = useNavigate();
   const [toast, showToast, clearToast] = useToast();
   const [calling, setCalling] = useState(false);
-  const { notes, status, company, history, checkAt, id } = promise;
+  const [deleting, setDeleting] = useState(false);
+  const { notes, status, company, history, id } = promise;
   const waiting = status === 'waiting';
+  // A preview keeps the time of the check it has already made, which is not a next one.
+  const checkAt = waiting || isLive ? promise.checkAt : null;
   const chase = status === 'partial' || status === 'broken';
   const canCallNow = (waiting || chase) && config.callbacksEnabled;
   const cannotRing = isLive && canRing === false;
@@ -207,6 +247,7 @@ function Details({ promise, onDelete }: { promise: PromiseRecord; onDelete: () =
         <div className={styles.actions}>
           {chase && (
             <ButtonLink look="dark" to={`/call/new?about=${id}`}>
+              <Icon name="phone" size={18} />
               Call them again with this promise
             </ButtonLink>
           )}
@@ -215,11 +256,23 @@ function Details({ promise, onDelete }: { promise: PromiseRecord; onDelete: () =
               Cancel the follow-up
             </Button>
           )}
-          <Button look="text" className={styles.remove} onClick={onDelete}>
+          <Button look="text" className={styles.remove} onClick={() => setDeleting(true)}>
+            <Icon name="trash" size={18} />
             Delete this promise
           </Button>
         </div>
       </div>
+      {deleting && (
+        <ConfirmDialog
+          title="Delete this promise?"
+          confirm="Delete promise"
+          cancel="Keep it"
+          onClose={() => setDeleting(false)}
+          onConfirm={onDelete}
+        >
+          This removes the notes and cancels any follow-up call about it. You can’t undo it.
+        </ConfirmDialog>
+      )}
       <Toast message={toast} onClose={clearToast} />
     </article>
   );

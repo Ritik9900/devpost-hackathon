@@ -1,101 +1,63 @@
 .sections {
   display: flex;
   flex-direction: column;
-  gap: 5.5rem;
-  padding-top: 0.5rem;
+  gap: var(--section-gap);
 }
 
-.sections h1 {
-  margin-bottom: 1rem;
-  font-size: clamp(2.25rem, 4.2vw, 3.625rem);
-  font-weight: 800;
-  line-height: 1.05;
-  letter-spacing: -0.03em;
+.sections > section {
+  min-width: 0;
 }
 
-.sections h2 {
-  margin-bottom: 0.5rem;
-  font-size: 2.125rem;
+.sections section > h2 {
+  margin-bottom: 1.5rem;
+  font-size: 2rem;
   line-height: 1.15;
   letter-spacing: -0.02em;
 }
 
-.intro {
-  max-width: 36em;
+.preview {
+  display: flex;
+  gap: 0.75rem;
+  max-width: 48rem;
   margin-bottom: 2rem;
-  font-size: 1.3125rem;
+  padding: 0.875rem 1.25rem;
+  border-radius: var(--radius);
+  background: var(--tone-info-bg);
+  font-size: 1rem;
 }
 
-.preview {
-  max-width: 48rem;
-  margin-bottom: 2.5rem;
-  padding: 0.875rem 1.25rem;
-  border-radius: 0.5rem;
-  background: var(--mist);
+.preview svg {
+  flex: none;
+  margin-top: 0.15rem;
+  color: var(--blue);
 }
 
 .quiet {
   max-width: 40em;
-  margin-bottom: 1.75rem;
+  margin: -0.75rem 0 1.5rem;
   color: var(--soft);
 }
 
-.sides {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 1.75rem 4rem;
-}
-
-.sides h2 {
-  flex: 1 1 18rem;
-}
-
-.points,
 .limits {
-  flex: 2 1 35rem;
-  min-width: 0;
-}
-
-.points {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 18rem), 1fr));
-  gap: 1.75rem 3rem;
-  color: var(--soft);
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 26rem), 1fr));
+  gap: 0.75rem;
 }
 
-.points b {
-  display: block;
-  color: var(--ink);
-  font-size: 1.25rem;
-}
-
-.limits {
+.limits li {
   display: flex;
-  flex-direction: column;
-  gap: 0.6rem;
-  padding-left: 1.375rem;
-  list-style: disc;
+  gap: 0.75rem;
+  padding: 1rem 1.125rem;
+  border: 1px solid var(--rule-faint);
+  border-radius: var(--radius);
 }
 
-.scroller {
-  overflow-x: auto;
+.limits svg {
+  flex: none;
+  margin-top: 0.2rem;
+  color: var(--broken);
 }
 
-.sections table {
-  width: 100%;
-  min-width: 47rem;
-  border-spacing: 0;
-  text-align: left;
-}
-
-.sections th,
-.sections td {
-  padding: 0.875rem 1.5rem 0.875rem 0;
-  border-bottom: 1px solid var(--rule);
-  vertical-align: top;
-}
-
-.sections thead th {
-  padding-top: 0;
-  border-bottom: 2px solid var(--ink);
+.results {
+  overflow: hidden;
 }

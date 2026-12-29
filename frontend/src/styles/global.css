@@ -18,6 +18,7 @@
   --soft: #4b5578;
   --white: #fff;
   --sky: #cfdcfb;
+  --twilight: #33407f;
   --mist: #eef1fb;
   --haze: #f4f6fd;
   --rule: #c4cbe2;
@@ -60,6 +61,18 @@
   --shadow-md: 0 4px 16px rgb(24 33 74 / 8%), 0 1px 3px rgb(24 33 74 / 6%);
   --shadow-lg: 0 16px 40px rgb(24 33 74 / 14%), 0 2px 6px rgb(24 33 74 / 6%);
 
+  /* One type scale and one rhythm for every page */
+  --text-display: clamp(2.75rem, 5.2vw, 4.75rem);
+  --text-h1: clamp(2rem, 3.4vw, 2.875rem);
+  --text-h2: clamp(1.75rem, 2.8vw, 2.5rem);
+  --text-h3: 1.25rem;
+  --text-lead: 1.25rem;
+  --text-small: 0.9375rem;
+  --section-gap: clamp(4rem, 8vw, 7rem);
+  --header-height: 4.5rem;
+
+  --ease: cubic-bezier(0.2, 0.7, 0.2, 1);
+
   /* Status tones: text on a tinted ground, each at least 4.5:1 */
   --tone-neutral-fg: #3d4668;
   --tone-neutral-bg: #eceff8;
@@ -75,6 +88,18 @@
   --tone-witness-bg: #fff2cf;
 
   color-scheme: light;
+}
+
+html {
+  /* Sections linked by #hash must stop below the sticky header. */
+  scroll-padding-top: calc(var(--header-height) + 1.5rem);
+  -webkit-tap-highlight-color: rgb(47 69 197 / 12%);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  html {
+    scroll-behavior: smooth;
+  }
 }
 
 /* On body, not :root, so that 1rem stays at the size the reader chose. */
@@ -130,6 +155,12 @@ button {
   cursor: pointer;
 }
 
+a,
+button,
+label {
+  touch-action: manipulation;
+}
+
 button:disabled {
   cursor: default;
 }
@@ -179,13 +210,20 @@ h1:focus {
   position: absolute;
   top: -5rem;
   left: 1rem;
-  z-index: 2;
+  z-index: 30;
   padding: 0.75rem 1rem;
   background: var(--white);
 }
 
 .skipLink:focus {
   top: 1rem;
+}
+
+@keyframes page-in {
+  from {
+    opacity: 0;
+    transform: translateY(0.5rem);
+  }
 }
 
 .srOnly {

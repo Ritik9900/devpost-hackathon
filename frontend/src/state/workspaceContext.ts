@@ -17,6 +17,8 @@ export interface NewCall {
   previous: PromiseRecord | null;
   /** A sample call is scripted and does not count towards the daily limit. */
   sample?: boolean;
+  /** Explicit consent for this browser-only follow-up. Live consent is handled on the call. */
+  allowFollowUp?: boolean;
   /** Live calls: you speak, or a simulated caller speaks while you listen. */
   mode?: CallMode;
 }
@@ -29,7 +31,7 @@ export interface Workspace {
   /** Live: fetch promises again soon, for example after a follow-up call. */
   refresh: () => void;
   removePromise: (id: string) => void;
-  clearPromises: () => void;
+  clearPromises: () => Promise<void>;
 
   call: CallSession | null;
   callsLeft: number;
@@ -45,7 +47,7 @@ export interface Workspace {
     missed: (id: string) => void;
     putOff: (id: string) => void;
     cancel: (id: string) => void;
-    stopAll: () => void;
+    stopAll: () => Promise<void>;
     /** Live: ring me about this promise now. Resolves to null, or the reason it can't. */
     callNow: (id: string) => Promise<string | null>;
   };

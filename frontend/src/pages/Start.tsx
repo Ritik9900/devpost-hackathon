@@ -1,191 +1,83 @@
-/** Three quick steps before a first call: how to talk, sound, and permission to ring back. */
 import { useEffect, useRef, useState } from 'react';
+import { useLocation } from 'react-router-dom';
 import { Button, ButtonLink } from '../components/Button';
-import { ChoiceCard } from '../components/ChoiceCard';
+import { ConfirmDialog } from '../components/ConfirmDialog';
 import { Notice } from '../components/Notice';
-import { PageTitle } from '../components/Page';
-import { SplitLayout } from '../components/SplitLayout';
-import { LiveWave, Wave } from '../components/Wave';
-import { config } from '../config';
+import { Page } from '../components/Page';
+import { PageHeader } from '../components/ui/PageHeader';
+import { Toast } from '../components/ui/Toast';
+import { useToast } from '../components/ui/useToast';
 import { useMicrophone, type Microphone } from '../hooks/useMicrophone';
 import { isPreview, speaker } from '../services';
 import { useWorkspace } from '../state/workspaceContext';
 import styles from './Start.module.css';
 
-type Step = 1 | 2 | 3;
-
 export function Start() {
-  const { preferences, setPreferences } = useWorkspace();
-  const [step, setStep] = useState<Step>(1);
-  const heading = useRef<HTMLHeadingElement>(null);
-  const arrived = useRef(false);
+  const { preferences, setPreferences, promises, clearPromises, followUps } = useWorkspace();
+  const [checking, setChecking] = useState(false);
+  const [confirming, setConfirming] = useState<'calls' | 'data' | null>(null);
+  const [saving, setSaving] = useState(false);
+  const [toast, showToast, clearToast] = useToast();
+  const { state } = useLocation();
+  const returnTo = (state as { returnTo?: string } | null)?.returnTo;
+  const microphone = useMicrophone({ enabled: checking, deviceId: preferences.microphoneId });
 
-  const speaking = preferences.mode === 'speak';
-  const microphone = useMicrophone({ enabled: step === 2 && speaking, deviceId: preferences.microphoneId });
-  const heard = step === 2 && microphone.status === 'on';
-
-  // Move focus to the new heading, so the change is announced. Not on the first visit.
-  useEffect(() => {
-    if (arrived.current) heading.current?.focus();
-    arrived.current = true;
-  }, [step]);
-
-  const title = {
-    1: 'How do you want to talk?',
-    2: 'Check your sound',
-    3: 'May the witness call you back?',
-  }[step];
+  async function apply(action: 'calls' | 'data') {
+    setSaving(true);
+    try {
+      if (action === 'calls') await followUps.stopAll();
+      else await clearPromises();
+      showToast({ tone: 'success', text: action === 'calls' ? 'Follow-up calls stopped.' : 'Test data deleted.' });
+    } catch {
+      showToast({ tone: 'problem', text: 'Couldn’t save that change. Try again.' });
+    } finally {
+      setSaving(false);
+    }
+  }
 
   return (
-    <SplitLayout
-      corner={`Step ${step} of 3`}
-      asideLabel="Who will be on the call"
-      aside={
-        <>
-          <h2 className={styles.asideTitle}>Who will be on the call</h2>
-          <Line name="You" number={config.numbers.from} note={youNote(speaking, heard)}>
-            {heard ? (
-              <LiveWave color="var(--you)" readLevel={microphone.readLevel} bars={48} />
-            ) : (
-              <Wave color="var(--you)" bars={48} />
-            )}
-          </Line>
-          <Line name="The company" number={config.numbers.to} note="A second voice plays the representative">
-            <Wave color="var(--company)" bars={48} />
-          </Line>
-          <Line name="AI witness" number={config.numbers.witness} note={witnessNote(step, preferences.followUps)} witness>
-            <Wave color="var(--witness)" bars={48} />
-          </Line>
-        </>
-      }
-    >
-      <PageTitle>Get ready for a test call</PageTitle>
-      <h1 ref={heading} tabIndex={-1}>
-        {title}
-      </h1>
-
-      {step === 1 && (
-        <>
-          <p className={styles.intro}>
-            You are the customer on this call. Both ways run the same test, and you can switch at any time.
-          </p>
-          <div className={styles.choices}>
-            <ChoiceCard
-              name="mode"
-              title="Speak out loud"
-              checked={speaking}
-              onChoose={() => setPreferences({ mode: 'speak' })}
-            >
-              Uses your microphone. Headphones help stop echo.
-            </ChoiceCard>
-            <ChoiceCard
-              name="mode"
-              title="Tap your replies"
-              checked={!speaking}
-              onChoose={() => setPreferences({ mode: 'tap' })}
-            >
-              No microphone. Good for a shared office or a quick look.
-            </ChoiceCard>
-          </div>
-        </>
-      )}
-
-      {step === 2 && (
-        <>
-          <p className={styles.intro}>
-            {speaking
-              ? 'Your browser will ask to use the microphone. Choose Allow, then say a few words.'
-              : 'You chose to tap your replies, so you only need to hear the other voices.'}
-          </p>
-          {speaking && (
+    <Page title="Settings">
+      <PageHeader title="Sound and follow-ups" actions={returnTo && <ButtonLink look="outline" to={returnTo}>Back to call setup</ButtonLink>} />
+      <div className={styles.settings}>
+        <section>
+          <h2>Sound and microphone</h2>
+          <p>{isPreview ? 'Preview uses the microphone only to detect speech, not to recognise words.' : 'Test your microphone here before joining a voice call.'}</p>
+          <label className={styles.actions}><input type="checkbox" checked={preferences.sound} onChange={(event) => setPreferences({ sound: event.target.checked })} /> Play call audio</label>
+          <SpeakerCheck />
+          <Button look="outline" onClick={() => setChecking(!checking)}>{checking ? 'Stop microphone check' : 'Check microphone'}</Button>
+          {checking && (
             <MicrophoneCheck
               microphone={microphone}
               deviceId={preferences.microphoneId}
               onPick={(microphoneId) => setPreferences({ microphoneId })}
-              onTapInstead={() => setPreferences({ mode: 'tap' })}
+              onTapInstead={() => { setChecking(false); setPreferences({ mode: 'tap' }); }}
             />
           )}
-          <SpeakerCheck />
-        </>
-      )}
-
-      {step === 3 && (
-        <>
-          <p className={styles.intro}>
-            The follow-up is half of the idea. In this test it rings in this browser tab one minute after your call. It
-            never dials your phone.
-          </p>
-          <div className={styles.choices}>
-            <ChoiceCard
-              name="follow-ups"
-              title="Yes, ring me here"
-              checked={preferences.followUps}
-              onChoose={() => setPreferences({ followUps: true })}
-            >
-              Say “stop calling me” at any time to cancel.
-            </ChoiceCard>
-            <ChoiceCard
-              name="follow-ups"
-              title="No follow-up call"
-              checked={!preferences.followUps}
-              onChoose={() => setPreferences({ followUps: false })}
-            >
-              You can still read the notes when the call ends.
-            </ChoiceCard>
-          </div>
-          <p className={styles.small}>
-            {isPreview
-              ? 'In this preview the app notices when you speak, not what you say. No audio leaves your browser.'
-              : 'Your speech becomes text during the call and is dropped when it ends.'}{' '}
-            Please don’t share real personal details.
-          </p>
-        </>
-      )}
-
-      <div className={styles.actions}>
-        {step === 3 ? (
-          <ButtonLink to="/call/new">Choose a call</ButtonLink>
-        ) : (
-          <Button onClick={() => setStep((step + 1) as Step)}>Continue</Button>
-        )}
-        {step > 1 && (
-          <Button look="text" onClick={() => setStep((step - 1) as Step)}>
-            Back
-          </Button>
+        </section>
+        <section>
+          <h2>Follow-ups</h2>
+          <p>Stop future follow-up calls without deleting your notes.</p>
+          <Button look="outline" disabled={saving} onClick={() => setConfirming('calls')}>Stop follow-up calls</Button>
+        </section>
+        {promises.length > 0 && (
+          <section>
+            <h2>Test data</h2>
+            <p>Delete your saved promises and cancel their follow-ups.</p>
+            <Button look="danger" disabled={saving} onClick={() => setConfirming('data')}>Delete test data</Button>
+          </section>
         )}
       </div>
-    </SplitLayout>
-  );
-}
-
-function youNote(speaking: boolean, heard: boolean): string {
-  if (heard) return 'Your microphone is on';
-  return speaking ? 'Speaking through this browser' : 'Tapping replies in this browser';
-}
-
-function witnessNote(step: Step, followUps: boolean): string {
-  if (step < 3) return 'Quiet until someone asks';
-  return followUps ? 'Will ring this tab one minute after the call' : 'Will not call you back';
-}
-
-interface LineProps {
-  name: string;
-  number: string;
-  note: string;
-  witness?: boolean;
-  children: React.ReactNode;
-}
-
-function Line({ name, number, note, witness = false, children }: LineProps) {
-  return (
-    <div className={styles.line}>
-      <div className={styles.lineTop}>
-        <b className={witness ? styles.witness : undefined}>{name}</b>
-        <span className="mono">{number}</span>
-      </div>
-      {children}
-      <span className={styles.lineNote}>{note}</span>
-    </div>
+      {confirming && <ConfirmDialog
+        title={confirming === 'calls' ? 'Stop all follow-up calls?' : 'Delete all your test data?'}
+        confirm={confirming === 'calls' ? 'Stop follow-ups' : 'Delete everything'}
+        cancel="Go back"
+        onClose={() => setConfirming(null)}
+        onConfirm={() => void apply(confirming)}
+      >
+        {confirming === 'calls' ? 'Your notes will stay in My promises.' : 'This removes every promise and cancels its follow-up. You can’t undo it.'}
+      </ConfirmDialog>}
+      <Toast message={toast} onClose={clearToast} />
+    </Page>
   );
 }
 
@@ -245,10 +137,21 @@ function MicrophoneCheck({ microphone, deviceId, onPick, onTapInstead }: Microph
       </div>
       <div className={styles.meter}>
         <b>Say hello</b>
-        <LiveWave color="var(--blue)" readLevel={readLevel} bars={22} height={48} />
+        <MicLevel readLevel={readLevel} />
       </div>
     </div>
   );
+}
+
+function MicLevel({ readLevel }: { readLevel: Microphone['readLevel'] }) {
+  const meter = useRef<HTMLMeterElement>(null);
+  useEffect(() => {
+    const timer = window.setInterval(() => {
+      if (meter.current) meter.current.value = Math.min(1, readLevel() * 7);
+    }, 100);
+    return () => window.clearInterval(timer);
+  }, [readLevel]);
+  return <meter aria-label="Microphone level" ref={meter} value={0} />;
 }
 
 function SpeakerCheck() {

@@ -2,6 +2,19 @@
 
 React 19, TypeScript and Vite. It replaces the old static `frontend/` page.
 
+**For a quick demo**, choose **Try demo** on the home page. Pick a story, review the witness notes and compare both outcomes. Switching stories clears the previous walkthrough. These demos are scripted in both modes. They need no account or microphone, save no promises and never dial anyone. Optional read-aloud uses installed English voices.
+
+The browser preview introduces the witness automatically after you add it with permission. End the call to open a private recap. In Maya’s guest story, a waitlist text leads to an optional, explicitly authorized **simulated** clinic follow-up. Maya joins to confirm an offered slot herself; the witness never books it. Live calls still use their existing introduction and consent flow.
+
+| Share a demo | What the witness checks |
+|---|---|
+| `/#demo` — Asha, wedding ride | Does the email specify a ramp, or only say “ride booked”? |
+| `/?story=insurance#demo` — Daniel, insurance claim | Did the insurer decide, or only ask for more photos? |
+| `/?story=appointment#demo` — Maya, doctor's visit | Did the clinic hold the requested slot, or only put her mum on a waitlist? |
+| `/?story=refund#demo` — Leo, store refund | Did the full $129 reach the card, or just $89? |
+
+For the full simulator, use the action after a story to carry that scenario into **New call**, or sign in and open it directly. Returning users land on **My promises**. Preview follow-ups require an unchecked-by-default opt-in on each call; live callback consent is handled on the call. The clinic story also works in the signed-in browser preview but is not yet a Twilio scenario.
+
 ## Run it
 
 You need Node 22.12 or newer.
@@ -45,9 +58,10 @@ src/
 ├── services/          accounts, calls, voices, storage
 │   └── index.ts       the one place that chooses real or simulated services
 ├── state/             the logged-in user, and their promises and current call
-├── hooks/             microphone and countdown
-├── components/        shared parts, including auth/SignUpForm and auth/LogInForm
-│   └── ui/            the design kit: Card, Badge, StatTile, DataTable, Tabs, CodeInput, Toast, Icon, EmptyState, PageHeader
+├── styles/global.css  colours, type scale, spacing and shared motion: change the look here
+├── hooks/             microphone, countdown, and what is on screen
+├── components/        shared parts, including Header (all navigation) and the auth forms
+│   └── ui/            the kit: Icon, Card, PageHeader, Stepper, FeatureList, StatTile and more
 └── pages/             one folder or file per page
 ```
 
@@ -59,14 +73,14 @@ src/
 | Set up the call | `/call/new` | Yes |
 | Live call | `/call/:id` | Yes |
 | Follow-up | `/followup/:id` | Yes |
-| Promises | `/promises` | Yes |
-| Guide | `/guide` | |
-| Under the hood | `/under-the-hood` | |
+| My promises | `/promises` | Yes |
+| User guide | `/guide` | |
+| Technology | `/under-the-hood` | |
 | Live follow-up (live) | `/followup/live` | Yes |
 | By phone (live) | `/by-phone` | |
 | Dashboard (live, admins) | `/dashboard` | Yes |
 
-To add an example call, add an entry to `src/domain/scenarios.ts`.
+The public walkthroughs are in `src/pages/landing/stories.ts`. The full simulator uses `src/domain/scenarios.ts`.
 
 ## How the backend is connected
 

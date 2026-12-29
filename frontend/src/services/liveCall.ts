@@ -62,6 +62,7 @@ export class LiveCall implements CallSession {
   private readonly listeners = new Set<() => void>();
   private stopEvents: (() => void) | null = null;
   private line: Call | null = null;
+  private muted = false;
   private sound: boolean;
   private lineCount = 0;
   private speakingTimer: ReturnType<typeof setTimeout> | null = null;
@@ -126,6 +127,11 @@ export class LiveCall implements CallSession {
     }
   }
 
+  setMuted(muted: boolean): void {
+    this.muted = muted;
+    this.line?.mute(muted);
+  }
+
   hangUp(): void {
     if (this.state.phase === 'ended') return;
     void request<void>(`/calls/${this.id}/end`, { method: 'POST' }).catch(() => undefined);
@@ -159,7 +165,12 @@ export class LiveCall implements CallSession {
     if (this.line || this.state.phase !== 'live') return;
     try {
       const line = await this.phone.connect(params);
+      if (this.state.phase !== 'live') {
+        line.disconnect();
+        return;
+      }
       this.line = line;
+      if (this.muted) line.mute(true);
       line.on('disconnect', () => {
         this.line = null;
         // Your own line going down ends a call you were speaking on.

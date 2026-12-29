@@ -67,6 +67,8 @@ class ScriptedCall implements CallSession {
   };
 
   command(command: CallCommand): void {
+    if (command === 'add' && this.state.witness !== 'off') return;
+    if (command === 'introduce' && this.state.witness !== 'waiting') return;
     if (this.state.phase === 'live' && !this.state.busy) void this.playBeat(command);
   }
 

@@ -41,48 +41,10 @@
   padding-top: 0.5rem;
 }
 
-.steps {
-  display: flex;
-  gap: 0.5rem 1.5rem;
-  flex-wrap: wrap;
+.progress {
   margin-bottom: 1.5rem;
-  padding-bottom: 1.25rem;
+  padding-block: 0.25rem 1.25rem;
   border-bottom: 1px solid var(--rule-faint);
-}
-
-.step {
-  display: flex;
-  align-items: center;
-  gap: 0.5rem;
-  color: var(--soft);
-  font-size: 0.9375rem;
-  font-weight: 600;
-}
-
-.stepNumber {
-  display: grid;
-  place-items: center;
-  width: 1.625rem;
-  height: 1.625rem;
-  border: 1.5px solid var(--rule);
-  border-radius: 50%;
-  font-size: 0.8125rem;
-}
-
-.step[data-state="current"] {
-  color: var(--ink);
-}
-
-.step[data-state="current"] .stepNumber {
-  border-color: var(--blue);
-  background: var(--blue);
-  color: var(--white);
-}
-
-.step[data-state="done"] .stepNumber {
-  border-color: var(--kept);
-  background: var(--tone-success-bg);
-  color: var(--kept);
 }
 
 .error {

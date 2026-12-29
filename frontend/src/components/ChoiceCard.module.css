@@ -1,69 +1,91 @@
 .choice {
   display: flex;
-  gap: 1.125rem;
-  padding: 1.375rem 1.5rem;
-  border: 2px solid var(--rule);
-  border-radius: 0.625rem;
-  background: var(--white);
+  align-items: flex-start;
+  gap: 1rem;
+  padding: 1.25rem;
+  border: 1.5px solid var(--rule);
+  border-radius: var(--radius);
+  background: var(--surface);
   cursor: pointer;
+  transition: border-color 0.15s, background-color 0.15s, box-shadow 0.15s;
+}
+
+.choice:hover {
+  border-color: var(--blue);
+  box-shadow: var(--shadow-md);
 }
 
 .choice[data-checked="true"] {
   border-color: var(--blue);
   background: var(--blue-tint);
+  box-shadow: inset 0 0 0 1px var(--blue);
 }
 
-.choice:focus-within {
+.choice:has(input:focus-visible) {
   outline: 3px solid var(--focus);
   outline-offset: 2px;
 }
 
+.icon {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 3rem;
+  height: 3rem;
+  border-radius: var(--radius);
+  background: var(--tone-info-bg);
+  color: var(--blue);
+  transition: background-color 0.15s, color 0.15s;
+}
+
+.choice[data-checked="true"] .icon {
+  background: var(--blue);
+  color: var(--white);
+}
+
+.text {
+  flex: 1;
+  min-width: 0;
+}
+
 .choice input {
   flex: none;
-  width: 1.5rem;
-  height: 1.5rem;
-  margin: 0.125rem 0 0;
+  width: 1.25rem;
+  height: 1.25rem;
+  margin: 0.2rem 0 0;
   accent-color: var(--blue);
   outline: none;
 }
 
 .choice b {
   display: block;
-  font-size: 1.3125rem;
+  font-size: var(--text-h3);
   line-height: 1.3;
 }
 
 .detail {
+  display: block;
+  margin-top: 0.15rem;
   color: var(--soft);
-}
-
-.row {
-  padding: 1rem 1.25rem;
-  border: 0;
-  border-radius: 0;
-}
-
-.row + .row {
-  border-top: 1px solid var(--rule);
-}
-
-.row:focus-within {
-  outline-offset: -3px;
-}
-
-.row b {
-  font-size: 1.25rem;
+  font-size: 1rem;
+  line-height: 1.45;
 }
 
 .small {
   gap: 0.875rem;
-  padding: 1rem 1.125rem;
+  padding: 1rem;
+}
+
+.small .icon {
+  width: 2.5rem;
+  height: 2.5rem;
+  border-radius: var(--radius-sm);
 }
 
 .small b {
-  font-size: 1.125rem;
+  font-size: 1.0625rem;
 }
 
 .small .detail {
-  font-size: 1rem;
+  font-size: var(--text-small);
 }

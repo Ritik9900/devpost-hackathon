@@ -1,193 +1,148 @@
-/** Choose who to call and how the representative behaves, then see the three numbers. */
 import { useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
-import { Button } from '../components/Button';
+import { Button, ButtonLink } from '../components/Button';
 import { ChoiceCard } from '../components/ChoiceCard';
 import { Notice } from '../components/Notice';
 import { Page } from '../components/Page';
+import { SCENARIO_ICONS } from '../components/scenarioIcons';
+import { PageHeader } from '../components/ui/PageHeader';
 import { config } from '../config';
 import { SCENARIO_LIST, SCENARIOS, TWISTS } from '../domain/scenarios';
 import type { ScenarioId, Twist } from '../domain/types';
-import { isLive, isPreview } from '../services';
-import type { CallMode } from '../services/calls';
+import { isLive } from '../services';
 import { useWorkspace } from '../state/workspaceContext';
+import { selectedStory, stories } from './landing/stories';
 import styles from './Setup.module.css';
 
-const COUNT_WORDS = ['no', 'one', 'two', 'three', 'four', 'five'];
-
 export function Setup() {
-  const { preferences, promises, callsLeft, startCall } = useWorkspace();
+  const { preferences, setPreferences, promises, callsLeft, startCall } = useWorkspace();
   const navigate = useNavigate();
   const [query] = useSearchParams();
-  const earlier = promises.find((promise) => promise.id === query.get('about')) ?? null;
-
-  const [scenarioId, setScenarioId] = useState<ScenarioId>(earlier?.scenarioId ?? 'refund');
+  const earlier = promises.find(({ id }) => id === query.get('about')) ?? null;
+  const [scenarioId, setScenarioId] = useState<ScenarioId>(
+    SCENARIO_LIST.find(({ id }) => id === query.get('scenario'))?.id ?? earlier?.scenarioId ?? selectedStory(query.get('story')).scenarioId,
+  );
   const [twist, setTwist] = useState<Twist>('wrong-reference');
-  const [mode, setMode] = useState<CallMode>('you');
-  const [pausedSeen, setPausedSeen] = useState(false);
+  const [simulatedCaller, setSimulatedCaller] = useState(false);
+  const [allowFollowUp, setAllowFollowUp] = useState(false);
+  const [startProblem, setStartProblem] = useState(false);
 
   const scenario = SCENARIOS[scenarioId];
-  // Choosing another company starts a fresh call instead of chasing the old promise.
   const previous = earlier?.scenarioId === scenarioId ? earlier : null;
-  const goal = previous
-    ? `chase what you were promised. Your ${scenario.referenceName} is ${previous.notes.reference}.`
-    : scenario.goal;
+  const scriptedOnly = isLive && scenarioId === 'appointment';
+  const repeat = previous ? `Use the earlier reference ${previous.notes.reference}.` : '';
+  const otherScenarios = SCENARIO_LIST.filter(({ id }) => !stories.some((story) => story.scenarioId === id));
+  const returnQuery = new URLSearchParams(query);
+  returnQuery.set('scenario', scenarioId);
 
   function start(sample: boolean) {
-    const id = startCall({ scenario, twist, previous, sample, ...(isLive && !sample ? { mode } : {}) });
+    const id = startCall({
+      scenario, twist, previous, sample,
+      allowFollowUp,
+      ...(isLive && !sample ? { mode: simulatedCaller ? 'ai' : 'you' } : {}),
+    });
     if (id) void navigate(`/call/${id}`);
+    else setStartProblem(true);
   }
 
   return (
-    <Page title="Set up your test call">
-      <h1 className={styles.title}>Set up your test call</h1>
-
-      {!config.callbacksEnabled && !pausedSeen && (
-        <div className={styles.notice}>
-          <Notice
-            title="Follow-up calls are paused"
-            actions={
-              <Button look="dark" onClick={() => setPausedSeen(true)}>
-                Continue anyway
-              </Button>
-            }
-          >
-            You can still make a test call and read the notes. The witness won’t ring you back for now.
-          </Notice>
-        </div>
-      )}
-
+    <Page title="New call">
+      <PageHeader title="Start a test call" description="Choose a fictional scenario. No real company is called." />
       <div className={styles.columns}>
         <div className={styles.choices}>
           <fieldset>
-            <legend>Who are you calling?</legend>
-            <div className={styles.list}>
-              {SCENARIO_LIST.map(({ id, company, situation }) => (
+            <legend>Choose a scenario</legend>
+            <div className={styles.grid}>
+              {stories.map(({ id, scenarioId: key, label, caller }) => (
                 <ChoiceCard
                   key={id}
-                  look="row"
+                  look="small"
+                  icon={SCENARIO_ICONS[key]}
                   name="scenario"
-                  title={company}
-                  checked={id === scenarioId}
-                  onChoose={() => setScenarioId(id)}
+                  title={label}
+                  checked={key === scenarioId}
+                  onChoose={() => setScenarioId(key)}
                 >
-                  {situation}
+                  {caller}{isLive && key === 'appointment' ? ' · Scripted demo only' : ''}
                 </ChoiceCard>
               ))}
             </div>
           </fieldset>
 
-          {isLive && (
+          {!isLive && (
             <fieldset>
-              <legend>Who speaks for you?</legend>
-              <div className={styles.grid}>
-                <ChoiceCard look="small" name="mode" title="You" checked={mode === 'you'} onChoose={() => setMode('you')}>
-                  Talk through this browser’s microphone.
-                </ChoiceCard>
-                <ChoiceCard
-                  look="small"
-                  name="mode"
-                  title="A simulated caller"
-                  checked={mode === 'ai'}
-                  onChoose={() => setMode('ai')}
-                >
-                  A Gemini voice makes the call. You listen and read along.
-                </ChoiceCard>
+              <legend>How will you reply?</legend>
+              <div className={styles.inline}>
+                <label><input type="radio" name="participation" checked={preferences.mode === 'tap'} onChange={() => setPreferences({ mode: 'tap' })} /> Tap replies</label>
+                <label><input type="radio" name="participation" checked={preferences.mode === 'speak'} onChange={() => setPreferences({ mode: 'speak' })} /> Cue replies by speaking</label>
               </div>
+              <p className={styles.hint}>In preview, the microphone detects when you speak, not what you say.</p>
             </fieldset>
           )}
 
-          <fieldset>
-            <legend>What should the representative do?</legend>
-            <div className={styles.grid}>
-              {TWISTS.map(({ id, name, tests }) => (
-                <ChoiceCard
-                  key={id}
-                  look="small"
-                  name="twist"
-                  title={name}
-                  checked={id === twist}
-                  onChoose={() => setTwist(id)}
+          {!isLive && config.callbacksEnabled && (
+            <label className={styles.consent}>
+              <input type="checkbox" checked={allowFollowUp} onChange={(event) => setAllowFollowUp(event.target.checked)} />
+              Allow a simulated follow-up in this browser
+            </label>
+          )}
+
+          <details className={styles.advanced}>
+            <summary>Advanced options</summary>
+            <div>
+              <label>
+                Other scenarios
+                <select
+                  value={otherScenarios.some(({ id }) => id === scenarioId) ? scenarioId : ''}
+                  onChange={(event) => {
+                    const match = otherScenarios.find(({ id }) => id === event.target.value);
+                    if (match) setScenarioId(match.id);
+                  }}
                 >
-                  {tests}
-                </ChoiceCard>
-              ))}
+                  <option value="" disabled>Choose another scenario</option>
+                  {otherScenarios.map(({ id, company }) => <option key={id} value={id}>{company}</option>)}
+                </select>
+              </label>
+              <label>
+                Representative behaviour
+                <select value={twist} onChange={(event) => {
+                  const match = TWISTS.find(({ id }) => id === event.target.value);
+                  if (match) setTwist(match.id);
+                }}>
+                  {TWISTS.map(({ id, name }) => <option key={id} value={id}>{name}</option>)}
+                </select>
+              </label>
+              {isLive && <label><input type="checkbox" checked={simulatedCaller} onChange={(event) => setSimulatedCaller(event.target.checked)} /> Let a simulated caller speak</label>}
+              <Link to="/start" state={{ returnTo: `/call/new?${returnQuery}` }}>Sound and microphone settings</Link>
             </div>
-          </fieldset>
+          </details>
         </div>
 
-        <section aria-labelledby="lines" className={styles.lines}>
-          <h2 id="lines">The three lines</h2>
+        <section className={styles.lines} aria-labelledby="call-summary">
+          <h2 id="call-summary">Your call</h2>
           <p className={styles.quiet}>
-            {isPreview ? 'Twilio will join these into one call. This preview dials nobody.' : 'Twilio joins these into one call.'}
+            {scriptedOnly ? 'The clinic is available as a scripted demo.' : isLive ? 'Voice test through Twilio.' : 'Scripted preview. Nobody is dialled.'}
           </p>
-          <dl>
-            <div>
-              <dt className={styles.from}>From</dt>
-              <dd className={styles.who}>{isLive && mode === 'ai' ? 'Simulated caller' : 'You'}</dd>
-              <dd className={styles.number}>{config.numbers.from}</dd>
-              <dd className={styles.quiet}>
-                {isLive && mode === 'ai' ? 'A Gemini voice speaks for you' : 'Speaks through this browser'}
-              </dd>
-            </div>
-            <div>
-              <dt>To</dt>
-              <dd className={styles.who}>{scenario.company}</dd>
-              <dd className={styles.number}>{config.numbers.to}</dd>
-              <dd className={styles.quiet}>
-                {isLive ? 'A Gemini voice plays the representative. ' : 'Simulated representative. '}No real company is
-                called.
-              </dd>
-            </div>
-            <div>
-              <dt className={styles.witness}>Witness</dt>
-              <dd className={styles.who}>AI witness</dd>
-              <dd className={styles.number}>{config.numbers.witness}</dd>
-              <dd className={styles.quiet}>Joins when you add it, once the company agrees</dd>
-            </div>
-          </dl>
-
-          <p className={styles.goal}>
-            <b>Your goal:</b> {goal}
-          </p>
-
-          {callsLeft > 0 ? (
-            <>
-              <Button look="witness" wide className={styles.start} onClick={() => start(false)}>
-                <PhoneIcon />
-                Start the call
-              </Button>
-              <p className={styles.limit}>
-                You have {COUNT_WORDS[callsLeft] ?? callsLeft} test {callsLeft === 1 ? 'call' : 'calls'} left today.
-              </p>
-            </>
+          <p className={styles.goal}><b>{scenario.company}:</b> {scenario.goal} {repeat}</p>
+          {isLive && !scriptedOnly && !simulatedCaller && <p className={styles.hint}>This test uses your microphone. Give or decline callback permission when the witness asks.</p>}
+          {isLive && !scriptedOnly && simulatedCaller && <p className={styles.hint}>A simulated caller speaks; you listen.</p>}
+          {scriptedOnly ? (
+            <ButtonLink look="witness" wide to="/?story=appointment#demo">Open the clinic demo</ButtonLink>
+          ) : callsLeft > 0 ? (
+            <Button look="witness" wide onClick={() => start(false)}>Start the call</Button>
           ) : (
-            <Notice
-              tone="problem"
-              title="You’ve used today’s five test calls"
-              actions={
-                <Button look="dark" onClick={() => start(true)}>
-                  Open the sample call
-                </Button>
-              }
-            >
-              The limit keeps the service free for everyone. You can still walk through a sample call today.
+            <Notice tone="problem" title="No test calls available" actions={
+              isLive
+                ? <ButtonLink to="/#demo">Open the guest demo</ButtonLink>
+                : <Button look="dark" onClick={() => start(true)}>Open the sample call</Button>
+            }>
+              You can still try a scripted walkthrough.
             </Notice>
           )}
-          <p className={styles.limit}>
-            {preferences.followUps ? 'The witness will ring you back.' : 'Follow-up calls are off.'}{' '}
-            <Link to="/start">Change sound or follow-ups</Link>
-          </p>
+          {startProblem && <p role="alert">Couldn’t start a test call. Refresh and try again, or <Link to="/#demo">open the guest demo</Link>.</p>}
+          {!config.callbacksEnabled && !scriptedOnly && <p className={styles.hint}>Follow-up calls are paused.</p>}
         </section>
       </div>
     </Page>
-  );
-}
-
-function PhoneIcon() {
-  return (
-    <svg width="22" height="22" viewBox="0 0 24 24" className={styles.phone} aria-hidden="true">
-      <path d="M5 3h4l2 5-2.5 1.8a12 12 0 0 0 5.7 5.7L16 13l5 2v4a2 2 0 0 1-2 2A16 16 0 0 1 3 5a2 2 0 0 1 2-2z" />
-    </svg>
   );
 }

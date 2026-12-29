@@ -67,11 +67,13 @@ function RequireUser() {
 
 /** New pages open at the top, and links such as /guide#privacy open at their section. */
 function ScrollToPlace() {
-  const { pathname, hash } = useLocation();
+  const { pathname, hash, key } = useLocation();
+  // Following the same section link twice should scroll to it again.
+  const visit = hash ? key : '';
   useEffect(() => {
     const target = hash ? document.getElementById(hash.slice(1)) : null;
     if (target) target.scrollIntoView();
-    else window.scrollTo(0, 0);
-  }, [pathname, hash]);
+    else window.scrollTo({ top: 0, behavior: 'instant' });
+  }, [pathname, hash, visit]);
   return null;
 }

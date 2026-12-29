@@ -1,23 +1,34 @@
+import { ButtonLink } from '../../components/Button';
 import { Page } from '../../components/Page';
+import { Badge } from '../../components/ui/Badge';
+import { Card } from '../../components/ui/Card';
+import { DataTable, type Column } from '../../components/ui/DataTable';
+import { FeatureList, type Feature } from '../../components/ui/FeatureList';
+import { Icon } from '../../components/ui/Icon';
+import { PageHeader } from '../../components/ui/PageHeader';
 import { isPreview } from '../../services';
 import { Architecture } from './Architecture';
-import { MEASUREMENTS } from './measurements';
+import { MEASUREMENTS, type Measurement } from './measurements';
 import styles from './UnderTheHood.module.css';
 
-const HONESTY = [
+const HONESTY: Feature[] = [
   {
+    icon: 'search',
     title: 'It can’t invent a detail',
     text: 'An amount, date or reference is dropped unless the words were said on the call.',
   },
   {
+    icon: 'message',
     title: 'No AI in the spoken replies',
     text: 'Read-backs come from fixed templates, so they are quick and predictable.',
   },
   {
+    icon: 'lock',
     title: 'The AI has no tools',
     text: 'Telling it to ignore its instructions gets you nowhere. It can only fill in a form.',
   },
   {
+    icon: 'calendar',
     title: 'Dates are worked out in code',
     text: '“By Friday” becomes a real date and time. If it’s unclear, the witness asks.',
   },
@@ -30,32 +41,51 @@ const LIMITS = [
   'Call a real company from this site. The representative is always simulated.',
 ];
 
+const COLUMNS: Column<Measurement>[] = [
+  { key: 'name', header: 'What we measure', cell: ({ name }) => <b>{name}</b> },
+  { key: 'target', header: 'Target', cell: ({ target }) => target },
+  {
+    key: 'result',
+    header: 'Result',
+    cell: ({ result }) => (result ? <b>{result}</b> : <Badge>Not measured yet</Badge>),
+  },
+  { key: 'method', header: 'How', cell: ({ method }) => method },
+];
+
 export function UnderTheHood() {
   return (
-    <Page title="Under the hood">
+    <Page title="Technology">
+      <PageHeader
+        title="How the witness works"
+        description="Twilio connects the voices in a test call. The witness reads back what it heard, then uses those notes to check the outcome on an opted-in follow-up."
+        actions={<ButtonLink to="/#demo" look="outline">Try the scripted demo</ButtonLink>}
+      />
       <div className={styles.sections}>
-        <section>
-          <h1>Three voices, one Twilio call</h1>
-          <p className={styles.intro}>
-            You, the company and the witness each join the same conference on their own number. What the witness hears
-            becomes a short list of checked facts, and those facts trigger the follow-up.
-          </p>
+        <section aria-label="Architecture">
           {isPreview && (
             <p className={styles.preview}>
-              <b>This is the design we are building.</b> The calls in this preview are scripted and run entirely in your
-              browser.
+              <Icon name="code" size={20} />
+              <span>
+                <b>You’re viewing the browser preview.</b> The guest demos are scripted. The diagram shows how the
+                separate Twilio voice mode is connected.
+              </span>
             </p>
           )}
           <Architecture />
         </section>
 
-        <section className={styles.sides}>
+        <section>
           <h2>How it stays honest</h2>
-          <ul className={styles.points}>
-            {HONESTY.map(({ title, text }) => (
-              <li key={title}>
-                <b>{title}</b>
-                {text}
+          <FeatureList items={HONESTY} />
+        </section>
+
+        <section>
+          <h2>What it can’t do</h2>
+          <ul className={styles.limits}>
+            {LIMITS.map((limit) => (
+              <li key={limit}>
+                <Icon name="close" size={20} />
+                {limit}
               </li>
             ))}
           </ul>
@@ -64,37 +94,15 @@ export function UnderTheHood() {
         <section>
           <h2>Measured results</h2>
           <p className={styles.quiet}>We publish what we measure, including misses. Targets are not results.</p>
-          <div className={styles.scroller} tabIndex={0} role="group" aria-label="Measured results">
-            <table>
-              <thead>
-                <tr>
-                  <th scope="col">What we measure</th>
-                  <th scope="col">Target</th>
-                  <th scope="col">Result</th>
-                  <th scope="col">How</th>
-                </tr>
-              </thead>
-              <tbody>
-                {MEASUREMENTS.map(({ name, target, result, method }) => (
-                  <tr key={name}>
-                    <th scope="row">{name}</th>
-                    <td>{target}</td>
-                    <td>{result ?? 'Not measured yet'}</td>
-                    <td>{method}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        </section>
-
-        <section className={styles.sides}>
-          <h2>What it can’t do</h2>
-          <ul className={styles.limits}>
-            {LIMITS.map((limit) => (
-              <li key={limit}>{limit}</li>
-            ))}
-          </ul>
+          <Card padding="flush" className={styles.results}>
+            <DataTable
+              caption="Measured results"
+              columns={COLUMNS}
+              rows={MEASUREMENTS}
+              rowKey={({ name }) => name}
+              empty={{ title: 'Nothing measured yet' }}
+            />
+          </Card>
         </section>
       </div>
     </Page>

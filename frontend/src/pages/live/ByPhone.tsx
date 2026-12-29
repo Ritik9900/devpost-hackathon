@@ -11,6 +11,7 @@ import { CodeInput } from '../../components/ui/CodeInput';
 import { EmptyState } from '../../components/ui/EmptyState';
 import { Icon } from '../../components/ui/Icon';
 import { PageHeader } from '../../components/ui/PageHeader';
+import { Stepper } from '../../components/ui/Stepper';
 import { formatDue } from '../../domain/dates';
 import { ApiError } from '../../services/api';
 import {
@@ -106,9 +107,9 @@ export function ByPhone() {
   const current = STEPS.findIndex((item) => item.id === step);
 
   return (
-    <Page title="Your promises by phone">
+    <Page title="Look up a phone call">
       <PageHeader
-        title="Your promises by phone"
+        title="Look up a phone call"
         description="Used the witness on a phone call? See what you were promised, and whether it happened."
       />
       <div className={styles.layout}>
@@ -145,19 +146,9 @@ export function ByPhone() {
         </aside>
 
         <Card className={styles.card}>
-          <ol className={styles.steps} aria-label="Progress">
-            {STEPS.map((item, index) => (
-              <li
-                key={item.id}
-                className={styles.step}
-                data-state={index < current ? 'done' : index === current ? 'current' : 'todo'}
-                aria-current={index === current ? 'step' : undefined}
-              >
-                <span className={styles.stepNumber}>{index < current ? <Icon name="check" size={14} /> : index + 1}</span>
-                {item.label}
-              </li>
-            ))}
-          </ol>
+          <div className={styles.progress}>
+            <Stepper label="Progress" steps={STEPS.map(({ label }) => label)} current={current} />
+          </div>
 
           {error && (
             <p className={styles.error} role="alert">

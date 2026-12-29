@@ -30,7 +30,7 @@ function play(scenario: (typeof SCENARIO_LIST)[number], twist: Twist, beats: Bea
 const all = SCENARIO_LIST.flatMap((scenario) => TWISTS.map(({ id }) => ({ name: `${scenario.id}, ${id}`, scenario, twist: id })));
 
 describe.each(all)('$name', ({ scenario, twist }) => {
-  const heard = play(scenario, twist, ['open', 'add', 'introduce']);
+  const heard = play(scenario, twist, ['open', 'add']);
 
   it('notes nothing before the introduction is over', () => {
     const introduced = heard.lines.findIndex((line) => line.then?.witness === 'listening');
@@ -51,26 +51,26 @@ describe('each twist', () => {
   const refund = SCENARIO_LIST[0]!;
 
   it('corrects one field and reads back only the change', () => {
-    const { snapshots, lines } = play(refund, 'wrong-reference', ['open', 'add', 'introduce', 'recap']);
+    const { snapshots, lines } = play(refund, 'wrong-reference', ['open', 'add', 'recap']);
     expect(snapshots).toHaveLength(2);
     expect(snapshots[1]).toEqual({ ...snapshots[0], reference: '4792', previousReference: '4729' });
     expect(lines.at(-1)!.text).toBe('Changed. The reference is four, seven, nine, two.');
   });
 
   it('asks for a missing date once, then fills it in', () => {
-    const { snapshots, said } = play(refund, 'no-date', ['open', 'add', 'introduce', 'recap', 'recap']);
+    const { snapshots, said } = play(refund, 'no-date', ['open', 'add', 'recap', 'recap']);
     expect(snapshots[0]!.due).toBeNull();
     expect(snapshots[1]!.due).not.toBeNull();
     expect(said.match(/When will that happen\?/g)).toHaveLength(1);
   });
 
   it('keeps the doubt in a hedged promise', () => {
-    const { said } = play(refund, 'hedged', ['open', 'add', 'introduce', 'recap']);
+    const { said } = play(refund, 'hedged', ['open', 'add', 'recap']);
     expect(said).toContain('They said “should”, so it isn’t certain.');
   });
 
   it('deletes the notes and leaves when the company objects', () => {
-    const { notes, witness, said } = play(refund, 'objects', ['open', 'add', 'introduce']);
+    const { notes, witness, said } = play(refund, 'objects', ['open', 'add']);
     expect(notes).toBeNull();
     expect(witness).toBe('left');
     expect(said).toContain(GOODBYE);
