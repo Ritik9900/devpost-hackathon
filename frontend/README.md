@@ -19,17 +19,22 @@ npm run dev        # http://localhost:5173
 
 Copy `.env.example` to `.env` to set the wake phrase and the three Twilio numbers. **Everything in that file is public**, so never put a Twilio token or API key in it.
 
-## What is real and what is simulated
+## Preview and live
 
-| Part | Now |
-|---|---|
-| Three-way call | Scripted in the browser. Nobody is dialled |
-| Company and witness voices | The browser's own voices, if an English one is installed. Otherwise captions only |
-| Your microphone | Real level meter. On a call it notices *that* you spoke, not *what* you said, and nothing is recorded or sent |
-| Typed remarks | Matched against the same word lists as `backend/app/domain/commands.py` and `objection.py` |
-| Follow-up call | Rings in the tab after 60 seconds |
-| Accounts and promises | Kept in this browser's storage. Passwords are hashed, but this is **not real security** |
-| Measured results | Empty until you fill in `src/pages/hood/measurements.ts` |
+`VITE_BACKEND` in `.env` chooses the mode. Everything else on the screens is the same.
+
+| Part | `preview` (default) | `live` |
+|---|---|---|
+| Accounts | Kept in this browser's storage. Not real security | On the backend: Argon2id hashes, an HttpOnly session cookie, rate limits |
+| Three-way call | Scripted in the browser. Nobody is dialled | A Twilio conference: you (or a simulated caller), a fictional company voiced by Gemini, and the real witness |
+| Company voice | The browser's own voices | Gemini Live, through Twilio Media Streams |
+| Your microphone | A level meter only | Your voice joins the call through the Twilio Voice SDK |
+| Follow-up call | Rings in the tab after 60 seconds | The witness really calls this browser through Twilio |
+| Call me now | Rings in the tab a second later | Asks the backend to call now instead of at the planned time. Consent, hours and limits still apply |
+| Promises | In this browser | From the backend |
+| By phone, dashboard | Not shown | A one-time-code page for phone callers, and an admin dashboard showing what each person is waiting on, when the next check is, and "follow up now". Phone numbers masked, no words from any call |
+
+`live` needs the backend running with the test-call settings (see the repository README). The dev server forwards `/api` to `VITE_API_PROXY` (default `http://127.0.0.1:8080`), so the session cookie stays same-origin. The Twilio Voice SDK loads only when a live call needs it.
 
 ## Where things are
 
@@ -42,6 +47,7 @@ src/
 ├── state/             the logged-in user, and their promises and current call
 ├── hooks/             microphone and countdown
 ├── components/        shared parts, including auth/SignUpForm and auth/LogInForm
+│   └── ui/            the design kit: Card, Badge, StatTile, DataTable, Tabs, CodeInput, Toast, Icon, EmptyState, PageHeader
 └── pages/             one folder or file per page
 ```
 
@@ -56,19 +62,22 @@ src/
 | Promises | `/promises` | Yes |
 | Guide | `/guide` | |
 | Under the hood | `/under-the-hood` | |
+| Live follow-up (live) | `/followup/live` | Yes |
+| By phone (live) | `/by-phone` | |
+| Dashboard (live, admins) | `/dashboard` | Yes |
 
 To add an example call, add an entry to `src/domain/scenarios.ts`.
 
-## Connect the backend
+## How the backend is connected
 
-The pages use two interfaces and know nothing about Twilio. Write a class for each, then create them in `src/services/index.ts`.
+The pages use two interfaces and know nothing about Twilio. `src/services/index.ts` picks the implementation:
 
-1. **`AuthService`** in `services/auth.ts`. Hash passwords on the server (Argon2id), keep the session in an `HttpOnly` cookie, and limit repeated attempts.
-2. **`CallService`** in `services/calls.ts`. `getState()` returns everything the call screen draws, and `subscribe()` tells it when something changed. Set `kind` to `'live'` and `scripted` to `false`, and the "nobody is dialled" messages disappear.
+| Interface | Preview | Live |
+|---|---|---|
+| `AuthService` | `BrowserAuth` | `ServerAuth` |
+| `CallService` | `ScriptedCalls` | `LiveCalls`: starts the test call, joins the browser to the conference and turns the backend's live events into `CallState` |
 
-Then move promises and follow-up times out of `state/WorkspaceProvider.tsx` and onto the server, because a follow-up that lives in a tab stops when the tab closes.
-
-A browser call cannot be merged by a phone network. It needs the Twilio conference listed as a fallback in `AGENTS.md` section 13, and that has not been tested with Conversation Relay yet. Keep the To number fixed on the server: accepting any number from the browser would let anyone place calls on your account.
+In live mode, promises and today's call allowance come from `/api/promises` and `/api/calls/limits` (`state/useServerPromises.ts`). The number the browser reaches is fixed on the server, never taken from the page, so the page cannot place calls on the account.
 
 ## Put it online
 

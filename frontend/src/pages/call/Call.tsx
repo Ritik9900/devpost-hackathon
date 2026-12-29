@@ -112,7 +112,10 @@ function Ending({ session }: { session: CallSession }) {
         <p>{text}</p>
       </div>
       <div className={styles.actions}>
-        {saved?.ringAt && <ButtonLink to={`/followup/${saved.id}`}>Skip ahead to the follow-up</ButtonLink>}
+        {/* A real follow-up keeps its own time, so only a scripted one can be skipped to. */}
+        {saved?.ringAt && session.scripted && (
+          <ButtonLink to={`/followup/${saved.id}`}>Skip ahead to the follow-up</ButtonLink>
+        )}
         {saved && !saved.ringAt && <ButtonLink to="/promises">See all promises</ButtonLink>}
         <ButtonLink look={saved ? 'outline' : 'primary'} to="/call/new">
           Call again

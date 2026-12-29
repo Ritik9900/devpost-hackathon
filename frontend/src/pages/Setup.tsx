@@ -8,7 +8,8 @@ import { Page } from '../components/Page';
 import { config } from '../config';
 import { SCENARIO_LIST, SCENARIOS, TWISTS } from '../domain/scenarios';
 import type { ScenarioId, Twist } from '../domain/types';
-import { isPreview } from '../services';
+import { isLive, isPreview } from '../services';
+import type { CallMode } from '../services/calls';
 import { useWorkspace } from '../state/workspaceContext';
 import styles from './Setup.module.css';
 
@@ -22,6 +23,7 @@ export function Setup() {
 
   const [scenarioId, setScenarioId] = useState<ScenarioId>(earlier?.scenarioId ?? 'refund');
   const [twist, setTwist] = useState<Twist>('wrong-reference');
+  const [mode, setMode] = useState<CallMode>('you');
   const [pausedSeen, setPausedSeen] = useState(false);
 
   const scenario = SCENARIOS[scenarioId];
@@ -32,7 +34,7 @@ export function Setup() {
     : scenario.goal;
 
   function start(sample: boolean) {
-    const id = startCall({ scenario, twist, previous, sample });
+    const id = startCall({ scenario, twist, previous, sample, ...(isLive && !sample ? { mode } : {}) });
     if (id) void navigate(`/call/${id}`);
   }
 
@@ -75,6 +77,26 @@ export function Setup() {
             </div>
           </fieldset>
 
+          {isLive && (
+            <fieldset>
+              <legend>Who speaks for you?</legend>
+              <div className={styles.grid}>
+                <ChoiceCard look="small" name="mode" title="You" checked={mode === 'you'} onChoose={() => setMode('you')}>
+                  Talk through this browser’s microphone.
+                </ChoiceCard>
+                <ChoiceCard
+                  look="small"
+                  name="mode"
+                  title="A simulated caller"
+                  checked={mode === 'ai'}
+                  onChoose={() => setMode('ai')}
+                >
+                  A Gemini voice makes the call. You listen and read along.
+                </ChoiceCard>
+              </div>
+            </fieldset>
+          )}
+
           <fieldset>
             <legend>What should the representative do?</legend>
             <div className={styles.grid}>
@@ -102,15 +124,20 @@ export function Setup() {
           <dl>
             <div>
               <dt className={styles.from}>From</dt>
-              <dd className={styles.who}>You</dd>
+              <dd className={styles.who}>{isLive && mode === 'ai' ? 'Simulated caller' : 'You'}</dd>
               <dd className={styles.number}>{config.numbers.from}</dd>
-              <dd className={styles.quiet}>Speaks through this browser</dd>
+              <dd className={styles.quiet}>
+                {isLive && mode === 'ai' ? 'A Gemini voice speaks for you' : 'Speaks through this browser'}
+              </dd>
             </div>
             <div>
               <dt>To</dt>
               <dd className={styles.who}>{scenario.company}</dd>
               <dd className={styles.number}>{config.numbers.to}</dd>
-              <dd className={styles.quiet}>Simulated representative. No real company is called.</dd>
+              <dd className={styles.quiet}>
+                {isLive ? 'A Gemini voice plays the representative. ' : 'Simulated representative. '}No real company is
+                called.
+              </dd>
             </div>
             <div>
               <dt className={styles.witness}>Witness</dt>

@@ -10,6 +10,8 @@ from datetime import datetime
 from twilio.base.exceptions import TwilioRestException
 from twilio.rest import Client
 
+from app.integrations.twilio.twiml import code_call_twiml
+
 
 class CallError(Exception):
     """Twilio refused or failed the request. The message holds only the Twilio error code."""
@@ -38,20 +40,39 @@ class TwilioCalls:
         """Start the call and return its SID."""
         host = self._host
 
+        # A browser has no voicemail, so answering-machine detection is only for phones.
+        detection: dict[str, object] = (
+            {}
+            if to.startswith("client:")
+            else {"machine_detection": "Enable", "machine_detection_timeout": 8}
+        )
+
         def create() -> str:
             call = self._client.calls.create(
                 to=to,
                 from_=self._from,
                 url=f"https://{host}/twilio/voice/followup?job={job_id}",
                 method="POST",
-                machine_detection="Enable",
-                machine_detection_timeout=8,
                 timeout=25,
                 time_limit=self._time_limit,
                 status_callback=f"https://{host}/twilio/voice/status?job={job_id}",
                 status_callback_event=["answered", "completed"],
                 status_callback_method="POST",
+                **detection,
             )
+            return str(call.sid)
+
+        try:
+            return await asyncio.to_thread(create)
+        except TwilioRestException as error:
+            raise CallError(f"twilio_{error.code or error.status}") from error
+
+    async def place_code_call(self, *, to: str, code: str) -> str:
+        """F13: read a one-time code to the user, twice, with no other detail."""
+        twiml = code_call_twiml(code)
+
+        def create() -> str:
+            call = self._client.calls.create(to=to, from_=self._from, twiml=twiml, time_limit=60)
             return str(call.sid)
 
         try:

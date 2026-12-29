@@ -49,6 +49,31 @@
   --mono: "Atkinson Hyperlegible Mono", ui-monospace, "Cascadia Mono", Consolas, monospace;
   --page: 82rem;
 
+  /* Surfaces, radii and depth for cards, tables and dialogs */
+  --surface: #fff;
+  --surface-muted: #f7f8fd;
+  --surface-sunken: #eef1fb;
+  --radius-sm: 0.5rem;
+  --radius: 0.75rem;
+  --radius-lg: 1rem;
+  --shadow-sm: 0 1px 2px rgb(24 33 74 / 6%), 0 1px 1px rgb(24 33 74 / 4%);
+  --shadow-md: 0 4px 16px rgb(24 33 74 / 8%), 0 1px 3px rgb(24 33 74 / 6%);
+  --shadow-lg: 0 16px 40px rgb(24 33 74 / 14%), 0 2px 6px rgb(24 33 74 / 6%);
+
+  /* Status tones: text on a tinted ground, each at least 4.5:1 */
+  --tone-neutral-fg: #3d4668;
+  --tone-neutral-bg: #eceff8;
+  --tone-info-fg: #22349f;
+  --tone-info-bg: #e7ecff;
+  --tone-success-fg: #135536;
+  --tone-success-bg: #e2f3ea;
+  --tone-warning-fg: #7c2d0e;
+  --tone-warning-bg: #fdebdc;
+  --tone-danger-fg: #7f1a12;
+  --tone-danger-bg: #fbe4e1;
+  --tone-witness-fg: #4d3f12;
+  --tone-witness-bg: #fff2cf;
+
   color-scheme: light;
 }
 

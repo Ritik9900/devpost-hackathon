@@ -1,0 +1,46 @@
+.tile {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+  min-width: 0;
+  padding: 1rem 1.25rem;
+  border: 1px solid var(--rule-faint);
+  border-radius: var(--radius);
+  background: var(--surface);
+  box-shadow: var(--shadow-sm);
+}
+
+.attention {
+  border-color: var(--note-rule);
+  background: var(--tone-witness-bg);
+}
+
+.top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+}
+
+.label {
+  color: var(--soft);
+  font-size: 0.875rem;
+  font-weight: 600;
+}
+
+.icon {
+  flex: none;
+  color: var(--control);
+}
+
+.value {
+  font-size: 2rem;
+  font-weight: 650;
+  line-height: 1.2;
+  font-variant-numeric: tabular-nums;
+}
+
+.hint {
+  color: var(--soft);
+  font-size: 0.8125rem;
+}

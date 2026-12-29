@@ -2,7 +2,7 @@
 
 from typing import Any, Literal
 
-from twilio.twiml.voice_response import Connect, VoiceResponse
+from twilio.twiml.voice_response import Connect, Dial, VoiceResponse
 
 SpeechSetup = Literal["A", "B", "C"]
 
@@ -100,11 +100,62 @@ def followup_call_twiml(
     )
 
 
+def witness_stream_twiml(*, host: str, session_id: str, token: str) -> str:
+    """The witness on Gemini Live: a bidirectional media stream, then hang up our leg."""
+    response = VoiceResponse()
+    connect = Connect(action=f"https://{host}/twilio/voice/connect-action", method="POST")
+    stream = connect.stream(url=f"wss://{host}/twilio/witness/stream")
+    stream.parameter(name="session_id", value=session_id)
+    stream.parameter(name="token", value=token)
+    response.append(connect)
+    return str(response)
+
+
+def media_stream_twiml(*, host: str, token: str) -> str:
+    """A simulated person: a bidirectional media stream to our Gemini bridge."""
+    response = VoiceResponse()
+    connect = Connect()
+    stream = connect.stream(url=f"wss://{host}/twilio/sim/stream")
+    stream.parameter(name="token", value=token)
+    response.append(connect)
+    return str(response)
+
+
+def conference_twiml(name: str, *, label: str, listen_only: bool = False) -> str:
+    """The browser joins a test call's conference.
+
+    A speaking browser ends the call when it leaves. A listening browser is muted and can come
+    and go without ending anything.
+    """
+    response = VoiceResponse()
+    dial = Dial()
+    dial.conference(
+        name,
+        beep="false",
+        muted=listen_only,
+        start_conference_on_enter=not listen_only,
+        end_conference_on_exit=not listen_only,
+        participant_label=label,
+    )
+    response.append(dial)
+    return str(response)
+
+
 def voicemail_twiml(message: str) -> str:
     """A short pause for the beep, the detail-free voicemail line, then hang up."""
     response = VoiceResponse()
     response.pause(length=1)
     response.say(message)
+    response.hangup()
+    return str(response)
+
+
+def code_call_twiml(code: str) -> str:
+    """F13: the one-time code, read twice, with no other detail."""
+    spaced = " ".join(code)
+    response = VoiceResponse()
+    response.pause(length=1)
+    response.say(f"Your code for the promises page is {spaced}. Again, {spaced}.")
     response.hangup()
     return str(response)
 

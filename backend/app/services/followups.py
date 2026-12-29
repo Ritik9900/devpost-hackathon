@@ -27,7 +27,7 @@ from app.domain.limits import (
     Refusal,
     may_call,
 )
-from app.domain.phones import country_of
+from app.domain.phones import country_of, is_client_identity
 from app.domain.promise import Kind, Promise, Status
 from app.domain.scheduling import (
     ACTIVE_JOB_STATUSES,
@@ -120,7 +120,9 @@ class FollowupService:
         return CallFacts(
             callbacks_enabled=self._policy.callbacks_enabled,
             consent=consent,
-            country_allowed=country_of(phone) in self._policy.allowed_countries,
+            # A browser is reached over the internet, so country limits do not apply.
+            country_allowed=is_client_identity(phone)
+            or country_of(phone) in self._policy.allowed_countries,
             has_time_zone=zone is not None,
             within_hours=zone is not None and in_call_window(at.astimezone(zone)),
             attempt=attempt,
@@ -193,6 +195,95 @@ class FollowupService:
         job_id = await repo.jobs.create(promise_id=promise.id, kind=plan.kind, run_at=plan.run_at)
         await repo.promises.set_status(promise.id, Status.DUE)
         return ScheduleOutcome(job_id, None, plan.run_at)
+
+    async def schedule_test(self, session_id: str) -> ScheduleOutcome:
+        """After a website test call: check the promise in about a minute, not on its due date.
+
+        The witness asked the usual consent question on the call, and every limit still applies.
+        """
+        now = self._clock()
+        async with self._db.unit() as repo:
+            record = await repo.sessions.get(session_id)
+            user = await repo.users.get(record.user_id) if record else None
+            if record is None or user is None:
+                return ScheduleOutcome(None, NoPlan.NO_DATE)
+            promises = await repo.promises.list_for_session(session_id)
+            promise = next(
+                (p for p in promises if p.is_company_commitment and p.is_open and p.due_at), None
+            )
+            if promise is None:
+                return ScheduleOutcome(None, NoPlan.NO_DATE)
+            phone = await repo.users.phone(user.id)
+            zone = zone_of(user.timezone)
+            run_at = now + self._policy.practice_delay
+            facts = await self._facts(
+                repo, user=user, phone=phone, zone=zone, at=run_at, attempt=1, count_calls=True
+            )
+            refusal = may_call(facts)
+            if refusal is not None:
+                return ScheduleOutcome(None, refusal)
+            job_id = await repo.jobs.create(
+                promise_id=promise.id, kind=JobKind.CHECK, run_at=run_at
+            )
+            await repo.promises.set_status(promise.id, Status.DUE)
+        log_event("followup_scheduled", session_id=session_id, job_id=job_id, kind="test")
+        return ScheduleOutcome(job_id, None, run_at)
+
+    async def follow_up_now(self, promise_id: str, *, asked_by_user: bool) -> ScheduleOutcome:
+        """Check this promise now instead of at its planned time.
+
+        The worker places the call on its next pass, within seconds. Every limit still applies:
+        consent, calling hours, caps and the kill switch. When the person asks for the call
+        themselves, that request is recorded as their consent to it (and to more calls).
+        """
+        now = self._clock()
+        async with self._db.unit() as repo:
+            record = await repo.promises.get(promise_id)
+            if record is None:
+                return ScheduleOutcome(None, "not_found")
+            if not record.promise.is_open:
+                return ScheduleOutcome(None, "closed")
+            if not record.promise.is_company_commitment:
+                return ScheduleOutcome(None, "not_checkable")
+            if await self._calling_now(repo, promise_id):
+                return ScheduleOutcome(None, "already_calling")
+            user = await repo.users.get(record.user_id)
+            if user is None:
+                return ScheduleOutcome(None, "not_found")
+            if asked_by_user:
+                for kind in (ConsentKind.CALLBACK, ConsentKind.CALLBACK_CONFIRMED):
+                    await repo.consents.record(
+                        user_id=user.id,
+                        kind=kind,
+                        granted=True,
+                        script_version="web:call-me-now",
+                        call_sid=None,
+                    )
+            phone = await repo.users.phone(user.id)
+            zone = zone_of(user.timezone)
+            facts = await self._facts(
+                repo, user=user, phone=phone, zone=zone, at=now, attempt=1, count_calls=True
+            )
+            refusal = may_call(facts)
+            if refusal is not None:
+                return ScheduleOutcome(None, refusal)
+            await repo.jobs.cancel_scheduled([promise_id])
+            job_id = await repo.jobs.create(promise_id=promise_id, kind=JobKind.CHECK, run_at=now)
+            await repo.promises.set_status(promise_id, Status.DUE)
+            await repo.promises.add_event(
+                promise_id, "follow_up_now", {"by": "user" if asked_by_user else "admin"}
+            )
+        log_event("followup_now", job_id=job_id, kind="user" if asked_by_user else "admin")
+        return ScheduleOutcome(job_id, None, now)
+
+    async def cancel(self, promise_id: str) -> int:
+        """Cancel the scheduled checks of one promise."""
+        async with self._db.unit() as repo:
+            return await repo.jobs.cancel_scheduled([promise_id])
+
+    @staticmethod
+    async def _calling_now(repo: Repositories, promise_id: str) -> bool:
+        return await repo.jobs.has_active_job(promise_id)
 
     async def schedule_practice(self, session_id: str) -> ScheduleOutcome:
         """Practice mode: the callback comes in about a minute, within the same limits."""

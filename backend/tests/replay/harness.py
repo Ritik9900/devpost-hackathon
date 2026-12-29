@@ -7,7 +7,9 @@ from datetime import datetime, timedelta
 from typing import Any
 
 from app.db.database import Database
+from app.domain.conversation import Voice
 from app.integrations.twilio.relay_messages import Setup
+from app.services.channels import RelayChannel
 from app.services.consent import ConsentService
 from app.services.followups import CallPolicy, FollowupService
 from app.services.live_session import LiveSession, Voices
@@ -96,11 +98,24 @@ class Call:
         await self.session.handle_raw(
             json.dumps({"type": "prompt", "voicePrompt": text, "last": True})
         )
-        await settle()
+        await self.quiet()
 
     async def press(self, digit: str) -> None:
         await self.session.handle_raw(json.dumps({"type": "dtmf", "digit": digit}))
-        await settle()
+        await self.quiet()
+
+    async def quiet(self, *, still: float = 0.06, longest: float = 3.0) -> None:
+        """Wait until the session has no work in flight and has sent nothing for `still` s."""
+        waited = 0.0
+        seen = len(self.sent)
+        quiet_for = 0.0
+        while quiet_for < still and waited < longest:
+            await asyncio.sleep(0.02)
+            waited += 0.02
+            if len(self.sent) == seen and not self.session.has_pending_work:
+                quiet_for += 0.02
+            else:
+                seen, quiet_for = len(self.sent), 0.0
 
     def spoken(self) -> list[str]:
         return [m["token"] for m in self.sent if m["type"] == "text"]
@@ -131,7 +146,7 @@ async def connect(stack: Stack, plan: Accepted, call_sid: str, relay_id: str = "
     assert opened is not None
     session, is_new = opened
     call = Call(session, stack.ticks)
-    session.attach(call._send)
+    session.attach(RelayChannel(call._send, {Voice.PRACTICE_REP: "rep-voice"}))
     if is_new:
         await session.start()
     stack.ticks.advance(10)  # the greeting has finished playing

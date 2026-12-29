@@ -70,6 +70,7 @@ class SessionRecord:
     ended_at: datetime | None
     end_reason: str | None
     created_at: datetime
+    test_call_id: str | None = None
 
 
 @dataclass(frozen=True, slots=True)
@@ -112,6 +113,7 @@ def _session(row: CallSession) -> SessionRecord:
         ended_at=row.ended_at,
         end_reason=row.end_reason,
         created_at=row.created_at,
+        test_call_id=row.test_call_id,
     )
 
 
@@ -240,7 +242,14 @@ class CallSessionRepository:
         self._clock = clock
 
     async def create(
-        self, *, user_id: str, call_sid: str, kind: SessionKind, state: str, token_hash: str
+        self,
+        *,
+        user_id: str,
+        call_sid: str,
+        kind: SessionKind,
+        state: str,
+        token_hash: str,
+        test_call_id: str | None = None,
     ) -> str:
         row = CallSession(
             id=new_id(),
@@ -249,6 +258,7 @@ class CallSessionRepository:
             kind=kind.value,
             state=state,
             token_hash=token_hash,
+            test_call_id=test_call_id,
             created_at=self._clock(),
         )
         self._s.add(row)
@@ -614,6 +624,18 @@ class JobRepository:
                 PromiseRow.user_id == user_id
             )
         return int(await self._s.scalar(query) or 0)
+
+    async def has_active_job(self, promise_id: str) -> bool:
+        """A call for this promise is being dialled or is in progress."""
+        count = await self._s.scalar(
+            select(func.count())
+            .select_from(FollowupJob)
+            .where(
+                FollowupJob.promise_id == promise_id,
+                FollowupJob.status.in_([JobStatus.DIALING.value, JobStatus.IN_PROGRESS.value]),
+            )
+        )
+        return bool(count)
 
     async def has_open_job(self, promise_id: str) -> bool:
         count = await self._s.scalar(

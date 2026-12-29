@@ -10,6 +10,11 @@ import { StatusRing } from '../../components/StatusRing';
 import { config } from '../../config';
 import { formatDue, formatShortDay, formatTime } from '../../domain/dates';
 import type { HistoryEntry, PromiseRecord } from '../../domain/types';
+import { isLive } from '../../services';
+import { Icon } from '../../components/ui/Icon';
+import { dateTime, relativeTime } from '../../components/ui/time';
+import { Toast } from '../../components/ui/Toast';
+import { useToast } from '../../components/ui/useToast';
 import { useWorkspace } from '../../state/workspaceContext';
 import styles from './Promises.module.css';
 
@@ -112,11 +117,30 @@ function Row({ promise, picked, onPick }: { promise: PromiseRecord; picked: bool
 }
 
 function Details({ promise, onDelete }: { promise: PromiseRecord; onDelete: () => void }) {
-  const { followUps } = useWorkspace();
+  const { followUps, canRing } = useWorkspace();
   const navigate = useNavigate();
+  const [toast, showToast, clearToast] = useToast();
+  const [calling, setCalling] = useState(false);
   const { notes, status, company, history, checkAt, id } = promise;
   const waiting = status === 'waiting';
   const chase = status === 'partial' || status === 'broken';
+  const canCallNow = (waiting || chase) && config.callbacksEnabled;
+  const cannotRing = isLive && canRing === false;
+
+  async function callNow() {
+    if (!isLive) {
+      void navigate(`/followup/${id}`);
+      return;
+    }
+    setCalling(true);
+    const problem = await followUps.callNow(id);
+    setCalling(false);
+    showToast(
+      problem
+        ? { tone: 'problem', text: problem }
+        : { tone: 'success', text: 'Calling you now. Keep this tab open to answer.' },
+    );
+  }
 
   const upcoming: HistoryEntry | null =
     waiting && checkAt ? { at: checkAt, hasTime: true, text: 'I’ll call you to ask whether it happened.' } : null;
@@ -148,6 +172,28 @@ function Details({ promise, onDelete }: { promise: PromiseRecord; onDelete: () =
         </dl>
         {notes.hedged && <p className={styles.doubt}>They said “should”, not “will”.</p>}
 
+        {canCallNow && (
+          <section className={styles.followUp} aria-label="Follow-up call">
+            <span className={styles.followUpIcon}>
+              <Icon name="clock" size={20} />
+            </span>
+            <div className={styles.followUpText}>
+              <b>{checkAt ? `Next check ${relativeTime(checkAt)}` : 'No check scheduled'}</b>
+              <span>
+                {cannotRing
+                  ? 'This browser can’t take calls right now, so the witness can’t ring you here. Reload the page to try again.'
+                  : checkAt
+                    ? `The witness will call on ${dateTime(checkAt)}. Don’t want to wait?`
+                    : 'Want to report what happened? The witness can call you now.'}
+              </span>
+            </div>
+            <Button look="primary" size="small" disabled={calling || cannotRing} onClick={() => void callNow()}>
+              <Icon name="phone" size={16} />
+              {calling ? 'Calling…' : 'Call me now'}
+            </Button>
+          </section>
+        )}
+
         <h3>What happened</h3>
         <ol>
           {[...history, ...(upcoming ? [upcoming] : [])].map((entry) => (
@@ -164,11 +210,6 @@ function Details({ promise, onDelete }: { promise: PromiseRecord; onDelete: () =
               Call them again with this promise
             </ButtonLink>
           )}
-          {waiting && config.callbacksEnabled && (
-            <Button look="dark" onClick={() => void navigate(`/followup/${id}`)}>
-              Ring me now
-            </Button>
-          )}
           {waiting && checkAt && (
             <Button look="darkOutline" onClick={() => followUps.cancel(id)}>
               Cancel the follow-up
@@ -179,6 +220,7 @@ function Details({ promise, onDelete }: { promise: PromiseRecord; onDelete: () =
           </Button>
         </div>
       </div>
+      <Toast message={toast} onClose={clearToast} />
     </article>
   );
 }

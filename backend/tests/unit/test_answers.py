@@ -34,6 +34,15 @@ def test_yes_no(text: str, answer: bool | None) -> None:
         ("Stop calling me", Outcome.STOP),
         ("Wrong number", Outcome.WRONG_PERSON),
         ("hmm", Outcome.UNCLEAR),
+        # The simulated customer's answers for every scenario (app/simulation/scenarios.py).
+        ("Only 89 dollars did.", Outcome.PARTIAL),
+        ("They came, but late.", Outcome.PARTIAL),
+        ("Nobody came.", Outcome.BROKEN),
+        ("Only one did.", Outcome.PARTIAL),
+        ("Neither did.", Outcome.BROKEN),
+        ("They wrote, but only to ask for more photos.", Outcome.PARTIAL),
+        ("Yes, both of them.", Outcome.KEPT),
+        ("Yes, on time.", Outcome.KEPT),
     ],
 )
 def test_classify_outcome(text: str, outcome: Outcome) -> None:
@@ -55,3 +64,11 @@ def test_time_zones() -> None:
     assert time_zone_answer("Eastern") == "America/New_York"
     assert time_zone_answer("pacific time") == "America/Los_Angeles"
     assert time_zone_answer("I don't know") is None
+
+
+def test_every_simulated_answer_is_understood() -> None:
+    from app.simulation.scenarios import SCENARIOS
+
+    for scenario in SCENARIOS.values():
+        for outcome, said in scenario.answers.items():
+            assert classify_outcome(said).value == outcome.value, (scenario.id, said)

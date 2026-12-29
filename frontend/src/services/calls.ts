@@ -41,11 +41,16 @@ export interface CallSession {
   hangUp(): void;
 }
 
+/** you: you speak through this browser. ai: a simulated caller speaks and you listen. */
+export type CallMode = 'you' | 'ai';
+
 export interface CallOptions {
   scenario: Scenario;
   twist: Twist;
   previous: PromiseRecord | null;
   sound: boolean;
+  /** Live calls only. Scripted calls always play both sides. */
+  mode?: CallMode;
 }
 
 export interface CallService {

@@ -47,3 +47,65 @@
   padding: 0 1.1rem;
   background: transparent;
 }
+
+.menuButton {
+  display: none;
+}
+
+/* Below this width the links no longer fit on one line, so they fold into a menu. */
+@media (width < 62rem) {
+  .menuButton {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.5rem;
+    min-height: 2.75rem;
+    padding: 0 0.875rem;
+    border: 1px solid var(--rule);
+    border-radius: var(--radius-sm);
+    background: transparent;
+    color: var(--ink);
+    font: inherit;
+    font-weight: 600;
+    cursor: pointer;
+  }
+
+  .menuButton:hover {
+    background: var(--surface-muted);
+  }
+
+  .nav {
+    display: none;
+    flex-basis: 100%;
+    flex-direction: column;
+    align-items: stretch;
+    gap: 0;
+    margin-top: 0.5rem;
+    padding-top: 0.5rem;
+    border-top: 1px solid var(--rule-faint);
+  }
+
+  .nav[data-open="true"] {
+    display: flex;
+  }
+
+  .nav a:not(.signUp),
+  .nav .logOut {
+    padding-block: 0.75rem;
+    text-align: start;
+  }
+
+  .nav .logOut {
+    align-self: flex-start;
+    min-height: 0;
+    padding-inline: 0;
+  }
+
+  .nav a[aria-current="page"] {
+    text-underline-offset: 0.35rem;
+  }
+
+  .signUp {
+    align-self: flex-start;
+    margin-block: 0.5rem;
+  }
+}

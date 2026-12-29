@@ -15,6 +15,7 @@ from fastapi import APIRouter, WebSocket, WebSocketDisconnect
 from app.api.deps import Services
 from app.integrations.twilio.relay_messages import Setup, parse_inbound
 from app.observability.log import log_event
+from app.services.channels import RelayChannel
 
 router = APIRouter()
 
@@ -52,7 +53,7 @@ async def relay(ws: WebSocket) -> None:
                 outbox.task_done()
 
     send_task = asyncio.create_task(sender())
-    session.attach(outbox.put)
+    session.attach(RelayChannel(outbox.put, svc.sessions.relay_voice_ids))
     if is_new:
         await session.start()
     try:

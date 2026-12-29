@@ -100,6 +100,12 @@ export function formatDue(due: DueDate | null): string {
   return due.hasTime ? `${formatDay(date)}, ${formatTime(date)}` : formatDay(date);
 }
 
+/** Fri 8 Jan, 1 pm: for lists and tables, where the long form wraps. */
+export function formatShortDue(due: DueDate): string {
+  const date = new Date(due.at);
+  return due.hasTime ? `${formatShortDay(date)}, ${formatTime(date)}` : formatShortDay(date);
+}
+
 /** Friday the eighth of January */
 export function spokenDay(date: Date): string {
   return `${weekday(date)} the ${ORDINALS[date.getDate()]} of ${MONTHS[date.getMonth()]}`;

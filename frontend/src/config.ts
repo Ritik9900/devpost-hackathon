@@ -10,6 +10,14 @@ function text(value: string | undefined, fallback: string): string {
 
 export const config = {
   appName: text(env.VITE_APP_NAME, 'AI call witness'),
+  /**
+   * preview: everything runs in this browser and nobody is dialled.
+   * live: accounts, test calls and promises come from the backend, which joins three Twilio
+   * numbers into one call: the witness and two simulated people voiced by Gemini.
+   */
+  backend: env.VITE_BACKEND === 'live' ? ('live' as const) : ('preview' as const),
+  /** Where the backend's /api is. The dev server proxies /api, so the default works locally. */
+  apiBase: text(env.VITE_API_BASE, '/api'),
   /** Chosen by the project owner. Shown in brackets until it is set. */
   wakePhrase: text(env.VITE_WAKE_PHRASE, '[wake phrase]'),
   numbers: {

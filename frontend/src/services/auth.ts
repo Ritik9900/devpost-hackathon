@@ -2,6 +2,8 @@
 export interface User {
   id: string;
   email: string;
+  /** Admins see the dashboard. Only the backend sets this. */
+  isAdmin?: boolean;
 }
 
 export type AuthErrorCode = 'email-taken' | 'wrong-details' | 'insecure-page' | 'unavailable';

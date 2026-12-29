@@ -54,6 +54,32 @@ class Settings(BaseSettings):
     max_session_minutes: int = 20
     max_daily_calls: int = 100
     callbacks_enabled: bool = True  # kill switch
+    # Who carries the witness's voice. gemini: Gemini Live over Twilio Media Streams (the state
+    # machine still decides every word). relay: Conversation Relay. Gemini needs the two values
+    # below; without them the witness falls back to relay.
+    witness_voice_engine: Literal["gemini", "relay"] = "gemini"
+    gemini_witness_voice: str = "Fola"  # a prebuilt Gemini voice name
+
+    # Gemini Live speech-to-speech for the two simulated humans on the test numbers.
+    gemini_api_key: SecretStr | None = None
+    gemini_live_model: str | None = None  # the docs recommend gemini-live-1 (December 2026)
+    sim_rep_number: str | None = None  # a fictional company representative answers here
+    sim_customer_number: str | None = None  # a fictional customer answers here
+    sim_rep_voice: str = "Kore"  # Gemini prebuilt voice names
+    sim_customer_voice: str = "Zephyr"
+    # Besides our own numbers, who may call the simulated numbers directly (comma-separated E.164).
+    sim_allowed_callers: str = ""
+    sim_max_call_seconds: int = 600
+    sim_daily_test_calls: int = 30  # across all accounts
+    account_daily_test_calls: int = 5
+
+    # Web accounts and the browser.
+    admin_emails: str = ""  # comma-separated; these accounts see the dashboard
+    frontend_origins: str = ""  # comma-separated, for CORS when the site is on another origin
+    session_cookie_secure: bool = True
+    session_days: int = 7
+    twilio_twiml_app_sid: str | None = None  # the TwiML App the browser calls through
+
     # F15 depends on the milestone 0 reverse-merge test (AGENTS.md 4.5). Off until it passes.
     reverse_merge_enabled: bool = False
     # Milestone 0 speech comparison (AGENTS.md 7.3): A, B or C.
@@ -112,6 +138,36 @@ class Settings(BaseSettings):
     def callback_countries(self) -> frozenset[str]:
         return frozenset(
             c.strip().upper() for c in self.allowed_callback_countries.split(",") if c.strip()
+        )
+
+    @cached_property
+    def admin_email_set(self) -> frozenset[str]:
+        return frozenset(e.strip().lower() for e in self.admin_emails.split(",") if e.strip())
+
+    @cached_property
+    def origins(self) -> tuple[str, ...]:
+        return tuple(o.strip().rstrip("/") for o in self.frontend_origins.split(",") if o.strip())
+
+    @cached_property
+    def sim_allowed_caller_set(self) -> frozenset[str]:
+        return frozenset(c.strip() for c in self.sim_allowed_callers.split(",") if c.strip())
+
+    @property
+    def gemini_ready(self) -> bool:
+        return bool(self.gemini_api_key and self.gemini_live_model)
+
+    @property
+    def witness_on_gemini(self) -> bool:
+        return self.witness_voice_engine == "gemini" and self.gemini_ready
+
+    @property
+    def simulation_ready(self) -> bool:
+        """The two simulated numbers can answer: Gemini and both numbers are configured."""
+        return bool(
+            self.gemini_api_key
+            and self.gemini_live_model
+            and self.sim_rep_number
+            and self.sim_customer_number
         )
 
     def twilio_rest(self) -> TwilioRest | None:

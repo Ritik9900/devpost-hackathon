@@ -36,6 +36,10 @@ class FollowupSession(LiveSession):
         self._followups = followups
 
     @property
+    def promise_id(self) -> str:
+        return self._promise_id
+
+    @property
     def state_name(self) -> str:
         return self._machine.state.value
 

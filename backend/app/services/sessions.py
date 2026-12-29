@@ -14,7 +14,7 @@ import contextlib
 import secrets
 from collections.abc import Callable
 from dataclasses import dataclass, field, replace
-from datetime import UTC, timedelta
+from datetime import UTC, datetime, timedelta
 from functools import partial
 
 from sqlalchemy.exc import SQLAlchemyError
@@ -23,10 +23,10 @@ from app.db.crypto import token_hash, tokens_match
 from app.db.database import Database
 from app.db.repositories import Repositories, SessionRecord
 from app.domain import scripts
-from app.domain.conversation import HungUp, SessionKind
+from app.domain.conversation import HungUp, SessionKind, Voice
 from app.domain.followup import FollowupConfig, FollowupMachine
 from app.domain.limits import MAX_INBOUND_SESSIONS_PER_NUMBER_PER_DAY, ConsentKind
-from app.domain.phones import is_callable, single_time_zone
+from app.domain.phones import is_callable, is_client_identity, single_time_zone
 from app.domain.promise import Kind
 from app.domain.scheduling import ACTIVE_JOB_STATUSES, JobKind, zone_of
 from app.domain.session import SessionConfig, SessionMachine
@@ -37,6 +37,7 @@ from app.observability.log import log_event
 from app.services.call_session import WitnessSession
 from app.services.clock import Monotonic, WallClock, monotonic, utc_now
 from app.services.consent import ConsentService
+from app.services.events import EventBus
 from app.services.extraction import (
     ExtractionPipeline,
     NotesCallback,
@@ -45,7 +46,15 @@ from app.services.extraction import (
 )
 from app.services.followup_session import FollowupSession
 from app.services.followups import FollowupService
-from app.services.live_session import LiveSession, SessionContext, Voices
+from app.services.live_session import (
+    LiveSession,
+    ObserverGroup,
+    SessionContext,
+    SessionObserver,
+    Voices,
+)
+from app.services.observers import AdminObserver, FollowupObserver
+from app.services.simulation import SimulationService
 
 TOKEN_TTL = timedelta(minutes=5)
 RESUME_WINDOW_SECONDS = 60.0
@@ -85,6 +94,8 @@ Plan = Accepted | Refused | Voicemail
 class _Live:
     session: LiveSession
     relay_session_id: str
+    user_id: str
+    test_call_id: str | None = None
     expiry: asyncio.TimerHandle | None = None
     finalized: bool = field(default=False)
 
@@ -102,7 +113,13 @@ class SessionManager:
         ticks: Monotonic = monotonic,
         resume_window_seconds: float = RESUME_WINDOW_SECONDS,
         speech_seconds: Callable[[str], float] | None = None,
+        bus: EventBus | None = None,
+        simulation: SimulationService | None = None,
+        sim_customer_number: str | None = None,
     ) -> None:
+        self._bus = bus or EventBus()
+        self._simulation = simulation
+        self._sim_customer = sim_customer_number
         self._db = db
         self._settings = settings
         self._extractor = extractor
@@ -114,6 +131,7 @@ class SessionManager:
         self._speech_seconds = speech_seconds
         self._live: dict[str, _Live] = {}  # by our session id
         self._tasks: set[asyncio.Task[None]] = set()
+        self._ending = 0  # finalisations still writing to the database
 
     @property
     def _wake(self) -> str:
@@ -135,12 +153,20 @@ class SessionManager:
         existing = await repo.sessions.get_by_call_sid(call_sid)
         if existing is not None:
             return Refused(None, "duplicate_webhook")
-        user, _ = await repo.users.get_or_create(caller, timezone=single_time_zone(caller))
-        since = self._clock() - timedelta(days=1)
-        kinds = [SessionKind.WITNESS.value, SessionKind.PRACTICE.value]
-        recent = await repo.sessions.count_since(user.id, since=since, kinds=kinds)
-        if recent >= MAX_INBOUND_SESSIONS_PER_NUMBER_PER_DAY:
-            return Refused(scripts.INBOUND_LIMIT, "inbound_limit")
+        # A website test call dials the witness from our customer number: the witness then
+        # serves the test call's caller (a browser, or the simulated customer).
+        link = self._simulation.claim_witness_leg(caller) if self._simulation else None
+        identity = link.identity if link else caller
+        zone = link.zone_name if link and link.zone_name else single_time_zone(identity)
+        user, _ = await repo.users.get_or_create(identity, timezone=zone)
+        if link is not None and user.timezone is None and zone:
+            await repo.users.set_timezone(user.id, zone)
+        if link is None:
+            since = self._clock() - timedelta(days=1)
+            kinds = [SessionKind.WITNESS.value, SessionKind.PRACTICE.value]
+            recent = await repo.sessions.count_since(user.id, since=since, kinds=kinds)
+            if recent >= MAX_INBOUND_SESSIONS_PER_NUMBER_PER_DAY:
+                return Refused(scripts.INBOUND_LIMIT, "inbound_limit")
         known = await repo.consents.latest(user.id, ConsentKind.CALLBACK) is not None
         token = secrets.token_urlsafe(32)
         session_id = await repo.sessions.create(
@@ -149,7 +175,10 @@ class SessionManager:
             kind=SessionKind.WITNESS,
             state="GREETING",
             token_hash=token_hash(token),
+            test_call_id=link.test_call_id if link else None,
         )
+        if link is not None and self._simulation is not None:
+            self._simulation.witness_session_started(link.test_call_id, session_id)
         greeting = scripts.greeting_known(self._wake) if known else scripts.GREETING_NEW
         log_event(
             "inbound_call",
@@ -221,7 +250,9 @@ class SessionManager:
             return None
         if session is None:
             return None
-        self._live[session_id] = _Live(session, setup.session_id)
+        self._live[session_id] = _Live(
+            session, setup.session_id, record.user_id, record.test_call_id
+        )
         log_event("setup", session_id=session_id, call_sid=record.call_sid, kind=record.kind.value)
         return session, True
 
@@ -252,7 +283,9 @@ class SessionManager:
         session = await self._build(repo, record, restore=True)
         if session is None:
             return None
-        self._live[record.id] = _Live(session, setup.session_id)
+        self._live[record.id] = _Live(
+            session, setup.session_id, record.user_id, record.test_call_id
+        )
         log_event(
             "setup", session_id=record.id, call_sid=record.call_sid, connection_type="restored"
         )
@@ -265,7 +298,16 @@ class SessionManager:
             return await self._build_followup(repo, record)
         return await self._build_witness(repo, record, restore=restore)
 
-    def _context(self, record: SessionRecord, greeting: str) -> SessionContext:
+    def _context(
+        self, record: SessionRecord, greeting: str, extra: SessionObserver | None = None
+    ) -> SessionContext:
+        admin = AdminObserver(
+            self._bus,
+            session_id=record.id,
+            kind=record.kind.value,
+            test=record.test_call_id is not None,
+            clock=self._clock,
+        )
         context = SessionContext(
             session_id=record.id,
             call_sid=record.call_sid,
@@ -274,6 +316,7 @@ class SessionManager:
             finalize=partial(self._finalize, record.id),
             ticks=self._ticks,
             clock=self._clock,
+            observer=ObserverGroup(admin, extra) if extra else admin,
         )
         if self._speech_seconds is not None:
             return replace(context, speech_seconds=self._speech_seconds)
@@ -324,8 +367,13 @@ class SessionManager:
                 ticks=ticks,
             )
 
+        test_observer = (
+            self._simulation.witness_observer(record.test_call_id)
+            if self._simulation is not None and record.test_call_id is not None
+            else None
+        )
         return WitnessSession(
-            self._context(record, "" if restore else greeting),
+            self._context(record, "" if restore else greeting, test_observer),
             machine=machine,
             user_id=user.id,
             db=db,
@@ -369,14 +417,25 @@ class SessionManager:
                 max_session_seconds=self._settings.max_session_seconds,
             )
         )
+        # Only a test caller (a browser or the simulated customer) gets live captions.
+        identity = await repo.users.phone(user.id)
+        test_caller = is_client_identity(identity) or identity == self._sim_customer
         return FollowupSession(
-            self._context(record, scripts.FOLLOWUP_OPENING),
+            self._context(
+                record,
+                scripts.FOLLOWUP_OPENING,
+                FollowupObserver(self._bus, record.id) if test_caller else None,
+            ),
             machine=machine,
             user_id=user.id,
             promise_id=promise_record.promise.id,
             consent=self._consent,
             followups=self._followups,
         )
+
+    async def stream_ended(self, session: LiveSession) -> None:
+        """A media stream ended. Unlike Conversation Relay it cannot reconnect: finish now."""
+        await self._finalize(session.session_id, "stream_ended")
 
     def detach(self, session: LiveSession) -> None:
         """The WebSocket closed. Keep the session briefly in case Twilio reconnects."""
@@ -408,9 +467,17 @@ class SessionManager:
         if live is None or live.finalized:
             return
         live.finalized = True
+        self._ending += 1
+        try:
+            await self._write_end(session_id, live, reason)
+        finally:
+            self._ending -= 1
+
+    async def _write_end(self, session_id: str, live: _Live, reason: str) -> None:
         if live.expiry is not None:
             live.expiry.cancel()
         await live.session.close()
+        live.session.observer.ended(reason)
         self._live.pop(session_id, None)
         try:
             async with self._db.unit() as repo:
@@ -419,10 +486,63 @@ class SessionManager:
                 isinstance(live.session, WitnessSession) and not live.session.machine.is_practice
             )
             if first and witnessed and reason != "objection":
-                await self._followups.schedule_for_session(session_id)
+                if live.test_call_id is None:
+                    await self._followups.schedule_for_session(session_id)
+                else:
+                    outcome = await self._followups.schedule_test(session_id)
+                    if self._simulation is not None:
+                        self._simulation.followup_scheduled(
+                            live.test_call_id, outcome.run_at, outcome.refusal
+                        )
         except _DB_ERRORS as error:
             log_event("finalize_failed", session_id=session_id, error=type(error).__name__)
         log_event("session_ended", session_id=session_id, reason=reason)
+
+    def live(self, session_id: str) -> LiveSession | None:
+        """A live session in this process, for test-call commands."""
+        live = self._live.get(session_id)
+        return None if live is None or live.finalized else live.session
+
+    def owner_of(self, session_id: str) -> str | None:
+        """The witness user a live session belongs to."""
+        live = self._live.get(session_id)
+        return None if live is None or live.finalized else live.user_id
+
+    def now(self) -> datetime:
+        return self._clock()
+
+    @property
+    def live_count(self) -> int:
+        return sum(1 for live in self._live.values() if not live.finalized)
+
+    @property
+    def settled(self) -> bool:
+        """No live sessions, and every ending has been written (and its follow-up scheduled)."""
+        return self.live_count == 0 and self._ending == 0
+
+    def promise_of(self, session_id: str) -> str | None:
+        """The promise a live follow-up call is about."""
+        live = self._live.get(session_id)
+        if live is None or not isinstance(live.session, FollowupSession):
+            return None
+        return live.session.promise_id
+
+    def live_followup_for(self, user_id: str) -> str | None:
+        """The follow-up session now calling this witness user, if any."""
+        for session_id, live in self._live.items():
+            if live.user_id == user_id and isinstance(live.session, FollowupSession):
+                return session_id
+        return None
+
+    @property
+    def relay_voice_ids(self) -> dict[Voice, str | None]:
+        """Conversation Relay voice ids, for switching to the practice rep and back."""
+        voices = self._settings.voices
+        return {Voice.WITNESS: voices.witness, Voice.PRACTICE_REP: voices.practice_rep}
+
+    @property
+    def bus(self) -> EventBus:
+        return self._bus
 
     async def close_all(self) -> None:
         for session_id in list(self._live):

@@ -388,3 +388,85 @@ async def test_two_workers_never_place_two_calls_for_one_job(pg_db: Database) ->
     await asyncio.gather(*(w.run_dialer_once(calls) for w in workers))
     job_ids = [job_id for _, job_id in calls.placed]
     assert len(job_ids) == len(set(job_ids))
+
+
+# ---- follow up now -------------------------------------------------------------------------
+
+
+async def test_follow_up_now_replaces_the_planned_check(db: Database) -> None:
+    clock = Clock(THURSDAY)
+    session_id = await witnessed(db, clock)
+    followups = service(db, clock)
+    await followups.schedule_for_session(session_id)
+    outcome = await followups.follow_up_now(COMMITMENT.id, asked_by_user=False)
+    assert outcome.refusal is None and outcome.run_at == clock.now
+    assert sorted(await job_status(db, COMMITMENT.id)) == [
+        (JobStatus.CANCELLED, 1),
+        (JobStatus.SCHEDULED, 1),
+    ]
+    calls = FakeCalls()
+    assert await followups.run_dialer_once(calls) == 1  # the worker calls straight away
+
+
+async def test_follow_up_now_still_respects_consent_and_hours(db: Database) -> None:
+    clock = Clock(THURSDAY)
+    await witnessed(db, clock, consent=False)
+    followups = service(db, clock)
+    assert (
+        await followups.follow_up_now(COMMITMENT.id, asked_by_user=False)
+    ).refusal == "no_consent"
+    clock.now = datetime(2027, 1, 7, 22, 0, tzinfo=NY)
+    refused = await followups.follow_up_now(COMMITMENT.id, asked_by_user=True)
+    assert refused.refusal == "outside_hours"
+
+
+async def test_asking_for_a_call_yourself_counts_as_consent(db: Database) -> None:
+    clock = Clock(THURSDAY)
+    await witnessed(db, clock, consent=False)
+    outcome = await service(db, clock).follow_up_now(COMMITMENT.id, asked_by_user=True)
+    assert outcome.refusal is None
+    async with db.unit() as repo:
+        user = await repo.users.find_by_phone(CALLER)
+        assert user is not None
+        assert await repo.consents.latest(user.id, ConsentKind.CALLBACK) is True
+        assert await repo.consents.latest(user.id, ConsentKind.CALLBACK_CONFIRMED) is True
+
+
+async def test_follow_up_now_is_refused_while_a_call_is_live_or_for_closed_promises(
+    db: Database,
+) -> None:
+    clock = Clock(FRIDAY_1PM)
+    await witnessed(db, clock)
+    followups = service(db, clock)
+    await followups.follow_up_now(COMMITMENT.id, asked_by_user=False)
+    await followups.run_dialer_once(FakeCalls())
+    assert (
+        await followups.follow_up_now(COMMITMENT.id, asked_by_user=False)
+    ).refusal == "already_calling"
+    assert (
+        await followups.follow_up_now(REQUIREMENT.id, asked_by_user=False)
+    ).refusal == "not_checkable"
+    async with db.unit() as repo:
+        await repo.promises.set_status(COMMITMENT.id, Status.KEPT)
+    assert (await followups.follow_up_now(COMMITMENT.id, asked_by_user=False)).refusal == "closed"
+
+
+async def test_dashboard_follow_ups_mask_real_callers(db: Database) -> None:
+    from app.services.web_views import AdminViews, mask_phone, mask_reference
+
+    clock = Clock(THURSDAY)
+    session_id = await witnessed(db, clock)
+    await service(db, clock).schedule_for_session(session_id)
+    (person,) = await AdminViews(db, clock=clock).followups()
+    assert person["user"] == {
+        "id": person["user"]["id"],
+        "kind": "phone",
+        "label": "+1 ••• ••• 0100",
+        "timeZone": "America/New_York",
+    }
+    commitment = next(p for p in person["promises"] if p["kind"] == "commitment")
+    assert commitment["what"].startswith("an email")
+    assert commitment["reference"] == "••29"
+    assert commitment["nextCheck"]["runAt"] == "2027-01-08T18:00:00+00:00"
+    assert commitment["checkable"] is True
+    assert mask_phone("+12125550100") == "+1 ••• ••• 0100" and mask_reference("4") == "••"

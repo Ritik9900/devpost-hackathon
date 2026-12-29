@@ -147,6 +147,11 @@ class ExtractionPipeline:
         self._rerun = False
         self._stopped = False
 
+    @property
+    def busy(self) -> bool:
+        """An extraction is running or waiting out its debounce."""
+        return any(task is not None and not task.done() for task in (self._task, self._debounce))
+
     def set_zone(self, zone_name: str) -> None:
         self._zone = zone_of(zone_name)
 

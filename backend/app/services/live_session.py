@@ -1,19 +1,19 @@
-"""The runtime for one live Conversation Relay session.
+"""The runtime for one live call session, whichever voice carries it.
 
-It turns relay messages and timers into state machine events and carries out the effects the
-machine returns. Every event goes through one lock, so the receive loop, timers and background
-extraction never interleave inside the machine. Effects that lead to a further event (a database
-check, for example) run in the background and dispatch that event afterwards.
+It turns what is heard, keypresses and timers into state machine events, and carries out the
+effects the machine returns. Every event goes through one lock, so the receive loop, timers and
+background extraction never interleave inside the machine. Effects that lead to a further event
+(a database check, for example) run in the background and dispatch that event afterwards.
 
-Our own speech never comes back as a prompt, so the end of each line is estimated from its length
-([VERIFY] milestone 0: replace with the tokens-played event once its shape is known).
+Speech goes out through a `SpeechChannel` (Conversation Relay or Gemini Live). When the channel
+cannot say when a line finished playing, the end is estimated from its length.
 """
 
 import asyncio
 import contextlib
 from abc import ABC, abstractmethod
-from collections.abc import Awaitable, Callable, Coroutine
-from dataclasses import dataclass
+from collections.abc import Awaitable, Callable, Coroutine, Sequence
+from dataclasses import dataclass, field
 from typing import Any
 
 from app.domain.commands import words
@@ -33,6 +33,7 @@ from app.domain.conversation import (
     TimerFired,
     Voice,
 )
+from app.domain.promise import Promise
 from app.domain.speech import estimate_seconds
 from app.integrations.twilio.relay_messages import (
     Dtmf,
@@ -42,12 +43,10 @@ from app.integrations.twilio.relay_messages import (
     RelayError,
     Setup,
     Unknown,
-    end_message,
     parse_inbound,
-    text_message,
-    voice_message,
 )
 from app.observability.log import log_event, now_ms
+from app.services.channels import SpeechChannel
 from app.services.clock import Monotonic, WallClock, monotonic, utc_now
 
 Send = Callable[[dict[str, Any]], Awaitable[None]]
@@ -59,8 +58,52 @@ class Voices:
     witness: str | None
     practice_rep: str | None
 
-    def id_for(self, voice: Voice) -> str | None:
-        return self.witness if voice is Voice.WITNESS else self.practice_rep
+
+class SessionObserver:
+    """Hears what a live session does, for live views. Every method does nothing by default.
+
+    Observers of real calls must not pass on what was said; only test-call observers do.
+    """
+
+    def spoke(self, text: str) -> None:
+        """The agent sent this line to be spoken."""
+
+    def state(self, state: str) -> None:
+        """The state machine moved to `state`."""
+
+    def notes(self, promises: Sequence[Promise]) -> None:
+        """Extraction saved a new list of promises."""
+
+    def read_back(self) -> None:
+        """A recap finished playing."""
+
+    def ended(self, reason: str) -> None:
+        """The session is over."""
+
+
+class ObserverGroup(SessionObserver):
+    def __init__(self, *observers: SessionObserver) -> None:
+        self._observers = observers
+
+    def spoke(self, text: str) -> None:
+        for observer in self._observers:
+            observer.spoke(text)
+
+    def state(self, state: str) -> None:
+        for observer in self._observers:
+            observer.state(state)
+
+    def notes(self, promises: Sequence[Promise]) -> None:
+        for observer in self._observers:
+            observer.notes(promises)
+
+    def read_back(self) -> None:
+        for observer in self._observers:
+            observer.read_back()
+
+    def ended(self, reason: str) -> None:
+        for observer in self._observers:
+            observer.ended(reason)
 
 
 @dataclass(frozen=True, slots=True)
@@ -75,19 +118,22 @@ class SessionContext:
     ticks: Monotonic = monotonic
     clock: WallClock = utc_now
     speech_seconds: Callable[[str], float] = estimate_seconds
+    observer: SessionObserver = field(default_factory=SessionObserver)
 
 
 class LiveSession(ABC):
     def __init__(self, context: SessionContext) -> None:
         self.session_id = context.session_id
         self.call_sid = context.call_sid
-        self._voices = context.voices
         self._finalize = context.finalize
         self._ticks = ticks = context.ticks
         self._clock = context.clock
         self._speech_seconds = speech_seconds = context.speech_seconds
+        self.observer = context.observer
         greeting = context.greeting
-        self._send: Send | None = None
+        # Conversation Relay plays it as the welcome greeting; a Gemini channel says it.
+        self.greeting = greeting
+        self._channel: SpeechChannel | None = None
         self._lock = asyncio.Lock()
         self._timers: dict[Timer, asyncio.Task[None]] = {}
         self._speech_tasks: set[asyncio.Task[None]] = set()
@@ -123,15 +169,24 @@ class LiveSession(ABC):
 
     # ---- lifecycle -----------------------------------------------------------------------------
 
-    def attach(self, send: Send) -> None:
-        self._send = send
+    def attach(self, channel: SpeechChannel) -> None:
+        self._channel = channel
 
     def detach(self) -> None:
-        self._send = None
+        self._channel = None
 
     @property
     def attached(self) -> bool:
-        return self._send is not None
+        return self._channel is not None
+
+    @property
+    def greeting_voice(self) -> Voice:
+        return Voice.WITNESS
+
+    @property
+    def has_pending_work(self) -> bool:
+        """True while speech, timers that follow speech, or background work is in flight."""
+        return any(not task.done() for task in (*self._speech_tasks, *self._background))
 
     async def start(self) -> None:
         async with self._lock:
@@ -152,24 +207,40 @@ class LiveSession(ABC):
 
     # ---- inbound ---------------------------------------------------------------------------------
 
+    async def heard(self, text: str, *, final: bool) -> None:
+        """Speech from the call, as transcribed. Our own voice coming back is dropped."""
+        received = now_ms()
+        echo = self._echo.is_echo(text, now=self._ticks())
+        self._log("prompt", last=final, word_count=len(words(text)), echo_suspected=echo)
+        if not echo:
+            await self.dispatch(Heard(text, final=final, at=self._clock()), received)
+
+    async def pressed(self, digit: str) -> None:
+        received = now_ms()
+        self._log("dtmf", digit=digit)
+        await self.dispatch(KeyPressed(digit), received)
+
+    async def interrupted(self) -> None:
+        """A keypress stopped our speech."""
+        self._speaking_until = self._ticks()
+        self._cancel_speech_tasks()
+        await self.dispatch(Interrupted())
+
+    async def speech_played(self, speech_id: int) -> None:
+        """The channel reports that a line has finished playing."""
+        await self.dispatch(SpeechFinished(speech_id))
+
     async def handle_raw(self, raw: str) -> None:
+        """One Conversation Relay message."""
         message = parse_inbound(raw)
         match message:
             case Prompt(text=text, last=last):
-                received = now_ms()
-                echo = self._echo.is_echo(text, now=self._ticks())
-                self._log("prompt", last=last, word_count=len(words(text)), echo_suspected=echo)
-                if not echo:
-                    await self.dispatch(Heard(text, final=last, at=self._clock()), received)
+                await self.heard(text, final=last)
             case Dtmf(digit=digit):
-                received = now_ms()
-                self._log("dtmf", digit=digit)
-                await self.dispatch(KeyPressed(digit), received)
+                await self.pressed(digit)
             case Interrupt(duration_ms=duration):
                 self._log("interrupt", duration_ms=duration)
-                self._speaking_until = self._ticks()
-                self._cancel_speech_tasks()
-                await self.dispatch(Interrupted())
+                await self.interrupted()
             case Info(name=name, keys=keys):
                 self._log("info", info_name=name, keys=list(keys))
             case RelayError(description=description):
@@ -193,6 +264,7 @@ class LiveSession(ABC):
                 self._reaction_started_ms = None
             if self.state_name != before:
                 self._log("state")
+                self.observer.state(self.state_name)
                 await self._state_changed(before)
 
     # ---- effects ---------------------------------------------------------------------------------
@@ -202,9 +274,8 @@ class LiveSession(ABC):
             case Say(text=text, speech_id=speech_id):
                 await self._say(text, speech_id)
             case SwitchVoice(voice=voice):
-                voice_id = self._voices.id_for(voice)
-                if voice_id:
-                    await self._emit(voice_message(voice_id))
+                if self._channel is not None:
+                    await self._channel.set_voice(voice)
             case StartTimer(timer=timer, seconds=seconds):
                 self._start_timer(timer, seconds)
             case CancelTimer(timer=timer):
@@ -214,7 +285,8 @@ class LiveSession(ABC):
                     self._cancel_timer(timer)
             case EndCall(reason=reason):
                 self._log("leaving", reason=reason)
-                await self._emit(end_message(reason))
+                if self._channel is not None:
+                    await self._channel.hang_up(reason)
                 self.spawn(self._finalize(reason))
             case _:
                 await self._run_specific(effect)
@@ -224,11 +296,18 @@ class LiveSession(ABC):
         start = max(now, self._speaking_until)
         self._speaking_until = start + self._speech_seconds(text)
         self._echo.spoke(text, now=now, until=self._speaking_until)
-        await self._emit(text_message(text))
+        self.observer.spoke(text)
+        channel = self._channel
+        if channel is None:
+            self._log("send_dropped", reason="detached")
+            return
+        await channel.say(text, speech_id)
         if self._reaction_started_ms is not None:
             # Time from the prompt arriving to our first text going out (target: under 300 ms).
             self._log("reply", latency_ms=round(now_ms() - self._reaction_started_ms, 1))
             self._reaction_started_ms = None
+        if channel.reports_playback:
+            return  # the channel calls `speech_played` when the line has played
         delay = self._speaking_until - now
         task = asyncio.create_task(self._finish_speech(speech_id, delay))
         self._speech_tasks.add(task)
@@ -258,12 +337,6 @@ class LiveSession(ABC):
         if self._timers.get(timer) is asyncio.current_task():
             del self._timers[timer]
         await self.dispatch(TimerFired(timer))
-
-    async def _emit(self, message: dict[str, Any]) -> None:
-        if self._send is None:
-            self._log("send_dropped", reason="detached")
-            return
-        await self._send(message)
 
     def spawn(self, work: Coroutine[Any, Any, None]) -> None:
         """Run follow-up work outside the lock, keeping a reference so it is not collected."""

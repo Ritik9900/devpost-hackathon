@@ -1,7 +1,7 @@
 import { createContext, use } from 'react';
 import type { Scenario } from '../domain/scenarios';
 import type { Outcome, PromiseRecord, Twist } from '../domain/types';
-import type { CallSession } from '../services/calls';
+import type { CallMode, CallSession } from '../services/calls';
 
 export interface Preferences {
   /** speak uses the microphone. tap needs no microphone. */
@@ -17,6 +17,8 @@ export interface NewCall {
   previous: PromiseRecord | null;
   /** A sample call is scripted and does not count towards the daily limit. */
   sample?: boolean;
+  /** Live calls: you speak, or a simulated caller speaks while you listen. */
+  mode?: CallMode;
 }
 
 export interface Workspace {
@@ -24,11 +26,15 @@ export interface Workspace {
   setPreferences: (change: Partial<Preferences>) => void;
 
   promises: PromiseRecord[];
+  /** Live: fetch promises again soon, for example after a follow-up call. */
+  refresh: () => void;
   removePromise: (id: string) => void;
   clearPromises: () => void;
 
   call: CallSession | null;
   callsLeft: number;
+  /** Live: whether the witness can ring this browser. null while it is still finding out. */
+  canRing: boolean | null;
   /** Returns the new call's id, or null when today's calls are used up. */
   startCall: (options: NewCall) => string | null;
 
@@ -40,6 +46,8 @@ export interface Workspace {
     putOff: (id: string) => void;
     cancel: (id: string) => void;
     stopAll: () => void;
+    /** Live: ring me about this promise now. Resolves to null, or the reason it can't. */
+    callNow: (id: string) => Promise<string | null>;
   };
 }
 

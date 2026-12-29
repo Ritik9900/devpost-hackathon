@@ -97,6 +97,8 @@ class CallSession(Base):
     kind: Mapped[str] = mapped_column(String(16))
     state: Mapped[str] = mapped_column(String(32))
     token_hash: Mapped[str] = mapped_column(String(64))
+    # Set when the call is a test call run from the website (fictional company).
+    test_call_id: Mapped[str | None] = _fk("test_calls.id", nullable=True, ondelete="SET NULL")
     announced_at: Mapped[datetime | None]
     ended_at: Mapped[datetime | None]
     end_reason: Mapped[str | None] = mapped_column(String(32))
@@ -162,3 +164,60 @@ class FollowupJob(Base):
     dialed_at: Mapped[datetime | None] = mapped_column(index=True)
     created_at: Mapped[datetime] = mapped_column(default=utcnow)
     updated_at: Mapped[datetime] = mapped_column(default=utcnow, onupdate=utcnow)
+
+
+class Account(Base):
+    """A website account. Passwords are stored as Argon2id hashes."""
+
+    __tablename__ = "accounts"
+
+    id: Mapped[str] = _id()
+    email: Mapped[str] = mapped_column(String(254), unique=True)
+    password_hash: Mapped[str] = mapped_column(String(200))
+    created_at: Mapped[datetime] = mapped_column(default=utcnow)
+
+
+class WebSession(Base):
+    """A signed-in browser. The cookie holds a random token; only its hash is stored."""
+
+    __tablename__ = "web_sessions"
+
+    id: Mapped[str] = _id()
+    account_id: Mapped[str] = _fk("accounts.id")
+    token_hash: Mapped[str] = mapped_column(String(64), unique=True)
+    expires_at: Mapped[datetime]
+    created_at: Mapped[datetime] = mapped_column(default=utcnow)
+
+
+class TestCall(Base):
+    """A test call from the website: a fictional company, simulated with Gemini voices."""
+
+    __tablename__ = "test_calls"
+    __test__ = False  # not a pytest test class
+    __table_args__ = (Index("ix_test_calls_account_created", "account_id", "created_at"),)
+
+    id: Mapped[str] = _id()
+    account_id: Mapped[str | None] = _fk("accounts.id", nullable=True, ondelete="SET NULL")
+    mode: Mapped[str] = mapped_column(String(8))  # you: the browser speaks. ai: Gemini speaks
+    scenario: Mapped[str] = mapped_column(String(16))
+    twist: Mapped[str] = mapped_column(String(24))
+    status: Mapped[str] = mapped_column(String(16))
+    conference_name: Mapped[str] = mapped_column(String(64))
+    end_reason: Mapped[str | None] = mapped_column(String(32))
+    created_at: Mapped[datetime] = mapped_column(default=utcnow)
+    ended_at: Mapped[datetime | None]
+
+
+class AccessCode(Base):
+    """F13: a one-time code read out on a call to the user's number, then a short-lived token."""
+
+    __tablename__ = "access_codes"
+
+    id: Mapped[str] = _id()
+    user_id: Mapped[str] = _fk("users.id")
+    code_hash: Mapped[str] = mapped_column(String(64))
+    expires_at: Mapped[datetime]
+    attempts: Mapped[int] = mapped_column(Integer, default=0)
+    token_hash: Mapped[str | None] = mapped_column(String(64), unique=True)
+    token_expires_at: Mapped[datetime | None]
+    created_at: Mapped[datetime] = mapped_column(default=utcnow)

@@ -12,6 +12,10 @@ import { Setup } from './pages/Setup';
 import { SignUp } from './pages/SignUp';
 import { Start } from './pages/Start';
 import { UnderTheHood } from './pages/hood/UnderTheHood';
+import { ByPhone } from './pages/live/ByPhone';
+import { Dashboard } from './pages/live/Dashboard';
+import { LiveFollowUp } from './pages/live/LiveFollowUp';
+import { isLive } from './services';
 import { useAuth } from './state/authContext';
 import { WorkspaceProvider } from './state/WorkspaceProvider';
 
@@ -38,11 +42,14 @@ function AppRoutes() {
         <Route path="/login" element={<LogIn />} />
         <Route path="/guide" element={<Guide />} />
         <Route path="/under-the-hood" element={<UnderTheHood />} />
+        {isLive && <Route path="/by-phone" element={<ByPhone />} />}
         <Route element={<RequireUser />}>
           <Route path="/start" element={<Start />} />
           <Route path="/call/new" element={<Setup />} />
           <Route path="/call/:id" element={<Call />} />
+          <Route path="/followup/live" element={<LiveFollowUp />} />
           <Route path="/followup/:id" element={<FollowUp />} />
+          {isLive && <Route path="/dashboard" element={<Dashboard />} />}
           <Route path="/promises" element={<Promises />} />
         </Route>
         <Route path="*" element={<NotFound />} />

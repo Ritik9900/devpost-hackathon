@@ -4,7 +4,8 @@ import { useLocation } from 'react-router-dom';
 import { config } from '../config';
 import { isFresh, promiseFromCall, putOff, withoutFollowUp, withResult } from '../domain/promises';
 import type { PromiseRecord } from '../domain/types';
-import { calls, sampleCalls } from '../services';
+import { calls, isLive, phone, sampleCalls } from '../services';
+import { useServerPromises } from './useServerPromises';
 import type { CallSession } from '../services/calls';
 import { readStored, writeStored } from '../services/storage';
 import { WorkspaceContext, type NewCall, type Preferences, type Workspace } from './workspaceContext';
@@ -38,13 +39,28 @@ export function WorkspaceProvider({ userId, children }: { userId: string; childr
     ...DEFAULTS,
     ...(readStored(keys.preferences) as Partial<Preferences> | null),
   }));
-  const [promises, setPromises] = useState<PromiseRecord[]>(() => loadPromises(keys.promises));
+  const [localPromises, setPromises] = useState<PromiseRecord[]>(() => (isLive ? [] : loadPromises(keys.promises)));
+  const server = useServerPromises(isLive);
+  const promises = isLive ? server.promises : localPromises;
   const [usage, setUsage] = useState<Usage>(() => loadUsage(keys.usage));
   const [call, setCall] = useState<CallSession | null>(null);
   const callRef = useRef<CallSession | null>(null);
+  const [canRing, setCanRing] = useState<boolean | null>(isLive ? null : true);
 
   useEffect(() => void writeStored(keys.preferences, preferences), [keys, preferences]);
-  useEffect(() => void writeStored(keys.promises, promises), [keys, promises]);
+  useEffect(() => {
+    if (!isLive) writeStored(keys.promises, localPromises);
+  }, [keys, localPromises]);
+  // Live: be reachable for the witness's follow-up call while logged in.
+  useEffect(() => {
+    if (!isLive) return;
+    // Fails when the server has no browser calling set up; the pages then say so.
+    void phone.register().then(
+      () => setCanRing(true),
+      () => setCanRing(false),
+    );
+    return () => phone.shutdown();
+  }, []);
   useEffect(() => void writeStored(keys.usage, usage), [keys, usage]);
 
   // Leaving the call screen, or logging out, hangs up.
@@ -64,7 +80,7 @@ export function WorkspaceProvider({ userId, children }: { userId: string; childr
     followUpsAllowed.current = preferences.followUps;
   }, [preferences.followUps]);
 
-  const callsLeft = Math.max(0, config.dailyCallLimit - usage.count);
+  const callsLeft = isLive ? server.callsLeft : Math.max(0, config.dailyCallLimit - usage.count);
 
   const startCall = useCallback(
     ({ sample = false, ...options }: NewCall): string | null => {
@@ -75,6 +91,11 @@ export function WorkspaceProvider({ userId, children }: { userId: string; childr
         const { phase, notes, readBack } = session.getState();
         if (phase !== 'ended') return;
         stop();
+        if (isLive && !sample) {
+          // The backend saves the promise and schedules the follow-up as the call ends.
+          server.refreshSoon();
+          return;
+        }
         if (!notes) return;
         const saved = promiseFromCall(
           { id: session.id, scenario: session.scenario, notes, readBack, calledAt: session.calledAt, previous: session.previous },
@@ -88,10 +109,11 @@ export function WorkspaceProvider({ userId, children }: { userId: string; childr
       });
       callRef.current = session;
       setCall(session);
-      if (!sample) setUsage(({ day, count }) => ({ day, count: count + 1 }));
+      if (!sample && !isLive) setUsage(({ day, count }) => ({ day, count: count + 1 }));
+      if (!sample && isLive) server.callStarted();
       return session.id;
     },
-    [callsLeft, preferences.sound],
+    [callsLeft, preferences.sound, server],
   );
 
   const setPreferences = useCallback(
@@ -104,24 +126,46 @@ export function WorkspaceProvider({ userId, children }: { userId: string; childr
       preferences,
       setPreferences,
       promises,
-      removePromise: (id) => setPromises((all) => all.filter((promise) => promise.id !== id)),
-      clearPromises: () => setPromises([]),
+      refresh: () => (isLive ? server.refreshSoon() : undefined),
+      removePromise: (id) =>
+        isLive ? server.remove(id) : setPromises((all) => all.filter((promise) => promise.id !== id)),
+      clearPromises: () => (isLive ? server.clear() : setPromises([])),
       call,
       callsLeft,
+      canRing,
       startCall,
-      followUps: {
-        recordResult: (id, status, told) => change(id, (promise) => withResult(promise, status, told)),
-        ringing: (id) => change(id, (promise) => ({ ...promise, ringAt: null })),
-        missed: (id) => change(id, (promise) => ({ ...promise, ringAt: null, missedCall: true })),
-        putOff: (id) => change(id, (promise) => putOff(promise, new Date(), config.followUpSeconds)),
-        cancel: (id) => change(id, withoutFollowUp),
-        stopAll: () => {
-          setPreferences({ followUps: false });
-          setPromises((all) => all.map(withoutFollowUp));
-        },
-      },
+      // Live, the real follow-up call records results on the server, so these only refresh.
+      followUps: isLive
+        ? {
+            recordResult: () => server.refreshSoon(),
+            ringing: () => undefined,
+            missed: () => server.refreshSoon(),
+            putOff: () => server.refreshSoon(),
+            cancel: (id) => server.cancelFollowUp(id),
+            stopAll: () => {
+              setPreferences({ followUps: false });
+              server.stopFollowUps();
+            },
+            callNow: (id) => server.callNow(id),
+          }
+        : {
+            recordResult: (id, status, told) => change(id, (promise) => withResult(promise, status, told)),
+            ringing: (id) => change(id, (promise) => ({ ...promise, ringAt: null })),
+            missed: (id) => change(id, (promise) => ({ ...promise, ringAt: null, missedCall: true })),
+            putOff: (id) => change(id, (promise) => putOff(promise, new Date(), config.followUpSeconds)),
+            cancel: (id) => change(id, withoutFollowUp),
+            stopAll: () => {
+              setPreferences({ followUps: false });
+              setPromises((all) => all.map(withoutFollowUp));
+            },
+            // Preview: ring this tab in a moment.
+            callNow: (id) => {
+              change(id, (promise) => ({ ...promise, ringAt: new Date(Date.now() + 1000).toISOString() }));
+              return Promise.resolve(null);
+            },
+          },
     }),
-    [preferences, setPreferences, promises, call, callsLeft, startCall, change],
+    [preferences, setPreferences, promises, call, callsLeft, canRing, startCall, change, server],
   );
 
   return <WorkspaceContext value={value}>{children}</WorkspaceContext>;

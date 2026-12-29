@@ -40,8 +40,8 @@ It does not book rides, read inboxes, record audio, identify speakers, negotiate
 flowchart LR
     U[Caller] <-->|Carrier merge| C[Company]
     U <-->|Phone call| T[Twilio Programmable Voice]
-    T <--> R[Conversation Relay]
-    R <-->|WebSocket| S[FastAPI session]
+    T <-->|Media Streams| R[Gemini Live: one session listens, one reads lines aloud]
+    R <--> S[FastAPI session]
     S -->|After disclosure| E[Redaction and AI extraction]
     E --> G[Grounding and date checks]
     G --> D[(PostgreSQL)]
@@ -52,6 +52,8 @@ flowchart LR
 ```
 
 The backend implements this design. Conversation Memory is optional and off unless a store is configured.
+
+**How the witness speaks.** By default (`WITNESS_VOICE_ENGINE=gemini`) the call's audio reaches the backend through Twilio Media Streams. One Gemini Live session only transcribes; its own replies are thrown away. A second session only reads aloud the line the backend gives it, and its audio reaches the call only while a line was asked for. Every line still comes from a template, never from the model: if what the voice says drifts from the template, the line is cut off. Set `WITNESS_VOICE_ENGINE=relay` to use Conversation Relay instead; it is also used whenever Gemini isn't configured. With Gemini, call audio is sent to Google, so use a paid tier or Vertex AI and include this in the privacy review.
 
 ## What the backend does
 
@@ -72,14 +74,18 @@ Logs are JSON lines on stdout. They record event names, timings, counts and flag
 
 The [frontend](./frontend/) and [backend](./backend/) run independently. Shared documentation lives in [docs](./docs/).
 
-### Frontend: interactive preview
+### Frontend
 
-Open [frontend/index.html](./frontend/index.html) in a browser and select **Try the demo**. The wedding ride call uses fictional data and scripted choices, and the witness's notes update beside it. **Read it aloud** appears when the browser has an English voice installed on the device. The page does not access the microphone, place calls, store responses or require the API. No build or package installation is needed. For static hosting, publish only the `frontend` directory.
+A React app in [frontend](./frontend/). It runs in two modes, set by `VITE_BACKEND` in `frontend/.env`:
 
-To serve it locally instead, run this from the repository root and open <http://127.0.0.1:5500>:
+- `preview` (default): everything is simulated in the browser and nobody is dialled.
+- `live`: accounts, test calls and promises come from the backend. The dev server forwards `/api` to the backend on port 8080.
 
 ```bash
-uv run --project backend python -m http.server 5500 --bind 127.0.0.1 --directory frontend
+cd frontend
+npm install
+npm run dev                        # http://localhost:5173
+npm run check                      # lint, tests and production build
 ```
 
 ### Backend
@@ -102,6 +108,26 @@ Point the tunnel at port 8080. `uv run python scripts/setup_twilio.py` prints wh
 - Call status changes: `POST https://<PUBLIC_HOST>/twilio/voice/status`
 
 `PUBLIC_HOST` must be exactly the host Twilio calls, or every signature check fails with `403`. With `APP_ENV=local` the API runs without an LLM, which is enough to test merging, the announcement, silence and leaving; recaps then say nothing was heard.
+
+### Test calls with three numbers
+
+Test calls let someone try the whole flow from the website, with no real company and no second person:
+
+| Number | Who answers | How |
+|---|---|---|
+| `TWILIO_PHONE_NUMBER` | The witness | The same as on a phone call: Gemini Live reading template lines, or Conversation Relay |
+| `SIM_REP_NUMBER` | A fictional company representative | Media Streams to a Gemini Live voice |
+| `SIM_CUSTOMER_NUMBER` | A fictional caller, when nobody speaks from the browser | Media Streams to a Gemini Live voice |
+
+A Twilio conference joins the lines, instead of a phone's merge button. The caller is either the signed-in browser (Twilio Voice SDK, through a TwiML App) or the simulated caller, with the browser listening muted. The witness's follow-up rings the browser, or the simulated caller, about a minute after the call. Only one test call runs at a time, each account gets five a day, and only our own numbers and `SIM_ALLOWED_CALLERS` reach a Gemini voice. Each simulated voice says it is simulated if anyone sincerely asks.
+
+To set it up: buy the two extra numbers, fill in the `GEMINI_*`, `SIM_*`, `ADMIN_EMAILS` and `TWILIO_TWIML_APP_SID` values, create a TwiML App whose voice URL is `https://<PUBLIC_HOST>/twilio/voice/browser`, then run `scripts/setup_twilio.py`. It points all three numbers at the app.
+
+The website also has:
+
+- **A dashboard for admins.** For each person: what the witness will check, when the next call is, how the last one went, and buttons to follow up now or cancel the check. Phone numbers are masked, real callers' references are shortened, and never what anyone said. Each view is logged.
+- **Call me now** on the promises page. Instead of waiting for the planned check, the witness calls straight away. The same consent, calling hours and daily limits apply, and it replaces the planned check rather than adding a second call.
+- **A "by phone" page.** Someone who used the witness on a phone call gets a one-time code read out on a call to that number, then sees their promises for 30 minutes.
 
 ## Checks
 

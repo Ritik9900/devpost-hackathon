@@ -188,6 +188,41 @@
   flex: 1 1 15rem;
 }
 
+.followUp {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.875rem 1rem;
+  margin: 1.5rem 0 0.5rem;
+  padding: 1rem 1.125rem;
+  border: 1px solid var(--rule-faint);
+  border-radius: var(--radius);
+  background: var(--surface-muted);
+}
+
+.followUpIcon {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 2.5rem;
+  height: 2.5rem;
+  border-radius: 50%;
+  background: var(--tone-info-bg);
+  color: var(--tone-info-fg);
+}
+
+.followUpText {
+  display: flex;
+  flex: 1 1 14rem;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.followUpText span {
+  color: var(--soft);
+  font-size: 0.9375rem;
+}
+
 .actions {
   display: flex;
   flex-wrap: wrap;

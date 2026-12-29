@@ -52,6 +52,8 @@ class WitnessSession(LiveSession):
 
     async def _on_notes(self, event: NotesUpdated | NotesFailed) -> None:
         await self.dispatch(event)
+        if isinstance(event, NotesUpdated):
+            self.observer.notes(event.promises)
 
     async def _on_objection(self) -> None:
         await self.dispatch(ObjectionDetected())
@@ -59,6 +61,10 @@ class WitnessSession(LiveSession):
     @property
     def machine(self) -> SessionMachine:
         return self._machine
+
+    @property
+    def has_pending_work(self) -> bool:
+        return super().has_pending_work or self._pipeline.busy
 
     @property
     def state_name(self) -> str:
@@ -86,6 +92,7 @@ class WitnessSession(LiveSession):
             case MarkReadBack(promise_ids=ids):
                 async with self._db.unit() as repo:
                     await repo.promises.mark_read_back(ids, self._clock())
+                self.observer.read_back()
             case RecordConsent(granted=granted):
                 kind = (
                     ConsentKind.PRACTICE_CALLBACK
@@ -101,6 +108,7 @@ class WitnessSession(LiveSession):
                 self._pipeline.set_zone(zone)
             case DeleteNotes():
                 await self._pipeline.clear()
+                self.observer.notes(())
                 self._log("notes_deleted")
             case SchedulePracticeCallback():
                 self.spawn(self._schedule_practice())

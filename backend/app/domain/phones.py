@@ -1,7 +1,21 @@
 """Phone numbers: validity, country and time zone (AGENTS.md 8.4 and 10)."""
 
+import re
+
 import phonenumbers
 from phonenumbers import timezone as phone_timezone
+
+# A website account reached through the Twilio Voice SDK in its browser, not a phone number.
+_CLIENT = re.compile(r"client:u_[0-9a-f]{32}")
+
+
+def client_identity(account_id: str) -> str:
+    """The Twilio Voice SDK identity for an account: alphanumeric and underscores only."""
+    return f"client:u_{account_id.replace('-', '').lower()}"
+
+
+def is_client_identity(value: str) -> bool:
+    return bool(_CLIENT.fullmatch(value))
 
 
 def _parse(e164: str) -> phonenumbers.PhoneNumber | None:
@@ -13,8 +27,8 @@ def _parse(e164: str) -> phonenumbers.PhoneNumber | None:
 
 
 def is_callable(e164: str) -> bool:
-    """True for a valid number we could ring back. Withheld caller IDs are not."""
-    return _parse(e164) is not None
+    """True for a valid number, or browser identity, we could ring back. Withheld IDs are not."""
+    return is_client_identity(e164) or _parse(e164) is not None
 
 
 def country_of(e164: str) -> str | None:
