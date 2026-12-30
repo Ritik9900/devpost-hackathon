@@ -1,22 +1,29 @@
 .hero {
+  position: relative;
+  overflow: hidden;
   background: var(--sky);
 }
 
+.hero img {
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  width: 100%;
+  height: auto;
+  pointer-events: none;
+}
+
 .pitch {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: flex-end;
-  justify-content: space-between;
-  gap: 2rem 4rem;
-  padding-block: 3.5rem 4rem;
+  position: relative;
+  padding-block: clamp(3rem, 4vw, 4rem) clamp(7rem, 9vw, 14rem);
+  min-height: 30vw;
 }
 
 .pitch h1 {
-  flex: 1 1 35rem;
-  font-size: clamp(2.75rem, 6.4vw, 5.75rem);
+  font-size: clamp(2rem, 5vw, 4.75rem);
   font-weight: 800;
-  line-height: 0.98;
-  letter-spacing: -0.035em;
+  line-height: 1.03;
+  letter-spacing: -0.045em;
 }
 
 .pitch h1 span {
@@ -24,137 +31,97 @@
   color: var(--blue);
 }
 
-.offer {
-  display: flex;
-  flex: 0 1 25rem;
-  flex-direction: column;
-  gap: 1.375rem;
+.pitch p {
+  max-width: 26em;
+  margin-block: 1.5rem 1.75rem;
+  font-size: clamp(1.125rem, 1.5vw, 1.375rem);
+  line-height: 1.5;
 }
 
-.offer p {
-  font-size: 1.25rem;
-}
-
-.offer small {
-  color: #3d4770;
+.pitch small {
+  display: block;
+  margin-top: 0.75rem;
   font-size: 1rem;
 }
 
-.actions {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 0.75rem 1.5rem;
+.info {
+  display: grid;
+  gap: var(--section-gap);
+  padding-block: var(--section-gap);
 }
 
-.actions a:last-child {
-  padding-block: 0.6rem;
-  font-weight: 600;
+.info h2 {
+  font-size: var(--text-h2);
+  letter-spacing: -0.025em;
+  line-height: 1.15;
 }
 
-.section {
-  padding-top: 6rem;
-}
-
-.section:last-child {
-  padding-bottom: 6rem;
-}
-
-.section h2 {
-  font-size: clamp(2rem, 3.6vw, 3rem);
-  line-height: 1.1;
-  letter-spacing: -0.02em;
+.steps,
+.privacy {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 1.5rem 3rem;
 }
 
 .steps {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 2rem 3.5rem;
-  margin-top: 2.5rem;
-}
-
-.steps li {
-  flex: 1 1 17.5rem;
-  padding-top: 1.125rem;
-  border-top: 3px solid var(--ink);
+  margin-top: 2rem;
 }
 
 .steps h3 {
-  margin-bottom: 0.5rem;
-  font-size: 1.5rem;
-  line-height: 1.25;
+  margin-bottom: 0.375rem;
+  font-size: var(--text-h3);
 }
 
-.steps p,
-.lead p,
-.numbers dd:last-child,
-.manners li {
+.info p {
+  max-width: 40em;
   color: var(--soft);
 }
 
-.sides {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 2rem 4rem;
+.test {
+  margin-top: 1.5rem;
 }
 
-.lead {
-  flex: 1 1 21rem;
+.privacy > div {
+  grid-column: span 2;
 }
 
-.lead p {
-  max-width: 26em;
-  margin-top: 0.875rem;
+.privacy details {
+  border-bottom: 1px solid var(--rule-faint);
 }
 
-.numbers,
-.manners {
-  flex: 1.6 1 32.5rem;
-  min-width: 0;
-}
-
-.numbers div {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: baseline;
-  gap: 0.25rem 1.5rem;
-  padding-block: 1.125rem;
-  border-top: 1px solid var(--rule);
-}
-
-.numbers div:last-child {
-  border-bottom: 1px solid var(--rule);
-}
-
-.numbers dt {
-  flex: 0 0 6.75rem;
-  font-weight: 700;
-}
-
-.numbers div:last-child dt span {
-  margin-left: -0.5rem;
-  padding: 0.125rem 0.5rem;
-  border-radius: 0.25rem;
-  background: var(--witness);
-}
-
-.numbers dd:global(.mono) {
-  flex: 0 0 13rem;
+.privacy summary {
+  padding-block: 1rem;
   font-weight: 600;
+  cursor: pointer;
 }
 
-.numbers dd:last-child {
-  flex: 1 1 12.5rem;
+.privacy summary:hover {
+  color: var(--blue);
 }
 
-.manners {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 15rem), 1fr));
-  gap: 1.75rem 3rem;
+.privacy p {
+  padding-bottom: 1.25rem;
 }
 
-.manners b {
-  display: block;
-  color: var(--ink);
-  font-size: 1.25rem;
+@media (width < 56rem) {
+  .hero img {
+    min-width: 43rem;
+  }
+
+  .pitch {
+    padding-block: 2.5rem 13.5rem;
+  }
+
+  .pitch h1 {
+    font-size: clamp(2rem, 10.6vw, 3.5rem);
+  }
+
+  .steps,
+  .privacy {
+    grid-template-columns: 1fr;
+  }
+
+  .privacy > div {
+    grid-column: auto;
+  }
 }

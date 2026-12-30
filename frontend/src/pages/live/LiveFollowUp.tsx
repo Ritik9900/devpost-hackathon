@@ -159,7 +159,6 @@ export function LiveFollowUp() {
           <h1 className={styles.name}>AI call witness</h1>
           <p className={styles.status}>{status.text}</p>
           {status.badge}
-          {scenario && <p className={styles.about}>About your call to {scenario.company.toLowerCase()}</p>}
 
           {phase === 'ringing' && call && (
             <div className={styles.ringActions}>

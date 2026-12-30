@@ -23,9 +23,9 @@ export interface ServerPromises {
   refreshSoon: () => void;
   callStarted: () => void;
   remove: (id: string) => void;
-  clear: () => void;
+  clear: () => Promise<void>;
   cancelFollowUp: (id: string) => void;
-  stopFollowUps: () => void;
+  stopFollowUps: () => Promise<void>;
   callNow: (id: string) => Promise<string | null>;
 }
 
@@ -64,6 +64,11 @@ export function useServerPromises(enabled: boolean): ServerPromises {
     [refresh],
   );
 
+  const confirmChange = useCallback(async (work: Promise<void>) => {
+    await work;
+    await refresh();
+  }, [refresh]);
+
   return useMemo(
     () => ({
       promises,
@@ -73,9 +78,9 @@ export function useServerPromises(enabled: boolean): ServerPromises {
       },
       callStarted: () => setCallsLeft((left) => Math.max(0, left - 1)),
       remove: (id: string) => act(deletePromise(id)),
-      clear: () => act(deleteAllPromises()),
+      clear: () => confirmChange(deleteAllPromises()),
       cancelFollowUp: (id: string) => act(cancelFollowUp(id)),
-      stopFollowUps: () => act(stopFollowUps()),
+      stopFollowUps: () => confirmChange(stopFollowUps()),
       callNow: async (id: string) => {
         try {
           await followUpNow(id);
@@ -87,6 +92,6 @@ export function useServerPromises(enabled: boolean): ServerPromises {
         }
       },
     }),
-    [promises, callsLeft, refresh, act],
+    [promises, callsLeft, refresh, act, confirmChange],
   );
 }

@@ -2,7 +2,7 @@
 
 export type Party = 'you' | 'company' | 'witness';
 
-export type ScenarioId = 'refund' | 'repair' | 'delivery' | 'claim' | 'ride';
+export type ScenarioId = 'refund' | 'repair' | 'delivery' | 'claim' | 'ride' | 'appointment';
 
 /** How the simulated representative behaves. */
 export type Twist = 'wrong-reference' | 'no-date' | 'hedged' | 'objects';

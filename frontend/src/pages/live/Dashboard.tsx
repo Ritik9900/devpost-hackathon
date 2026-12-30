@@ -85,7 +85,7 @@ export function Dashboard() {
   if (!user?.isAdmin) {
     return (
       <Page title="Dashboard">
-        <Notice tone="problem" title="Admins only">
+        <Notice heading="h1" tone="problem" title="Admins only">
           Ask the owner to add your email to ADMIN_EMAILS on the server.
         </Notice>
       </Page>

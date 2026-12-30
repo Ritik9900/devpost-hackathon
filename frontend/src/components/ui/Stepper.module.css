@@ -1,0 +1,74 @@
+.steps {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem 1.25rem;
+  font-size: var(--text-small);
+  font-weight: 600;
+}
+
+.steps li {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  color: var(--soft);
+}
+
+.mark {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 1.625rem;
+  height: 1.625rem;
+  border: 1.5px solid var(--control);
+  border-radius: 50%;
+  font-size: 0.8125rem;
+  transition: background-color 0.25s, border-color 0.25s, color 0.25s;
+}
+
+.steps li[data-state="current"] {
+  color: var(--ink);
+}
+
+.steps li[data-state="current"] .mark {
+  border-color: var(--blue);
+  background: var(--blue);
+  color: var(--white);
+}
+
+.steps li[data-state="done"] .mark {
+  border-color: var(--tone-info-bg);
+  background: var(--tone-info-bg);
+  color: var(--blue);
+}
+
+.dark li {
+  color: var(--on-dark);
+}
+
+.dark li[data-state="current"] {
+  color: var(--white);
+}
+
+.dark li[data-state="current"] .mark {
+  border-color: var(--white);
+  background: var(--white);
+  color: var(--ink);
+}
+
+.dark li[data-state="done"] .mark {
+  border-color: var(--rule-dark);
+  background: var(--rule-dark);
+  color: var(--white);
+}
+
+@media (width < 40rem) {
+  .steps li:not([data-state="current"]) .name {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+}

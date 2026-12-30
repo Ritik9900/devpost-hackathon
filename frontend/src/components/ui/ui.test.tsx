@@ -101,10 +101,10 @@ describe('Tabs', () => {
 describe('Header menu', () => {
   const auth: AuthState = { user: null, signUp: vi.fn(), logIn: vi.fn(), logOut: vi.fn() };
 
-  function renderAt(path: string) {
+  function renderAt(path: string, state: AuthState = auth) {
     render(
       <MemoryRouter initialEntries={[path]}>
-        <AuthContext value={auth}>
+        <AuthContext value={state}>
           <Header />
         </AuthContext>
       </MemoryRouter>,
@@ -120,8 +120,29 @@ describe('Header menu', () => {
     await user.click(menu);
     expect(menu).toHaveAttribute('aria-expanded', 'true');
     expect(nav).toHaveAttribute('data-open', 'true');
-    await user.click(screen.getByRole('link', { name: 'Promises' }));
+    await user.click(screen.getByRole('link', { name: 'Technology' }));
     expect(menu).toHaveAttribute('aria-expanded', 'false');
     expect(nav).toHaveAttribute('data-open', 'false');
+  });
+
+  it('shows visitors no links that need an account', () => {
+    renderAt('/guide');
+    expect(screen.queryByRole('link', { name: 'My promises' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Account' })).not.toBeInTheDocument();
+  });
+
+  it('keeps log out in the account menu, which Escape closes', async () => {
+    const user = userEvent.setup();
+    const logOut = vi.fn();
+    renderAt('/guide', { ...auth, user: { id: '1', email: 'sam@example.com' }, logOut });
+    const account = screen.getByRole('button', { name: 'Account' });
+    expect(screen.queryByRole('button', { name: 'Log out' })).not.toBeInTheDocument();
+    await user.click(account);
+    await user.keyboard('{Escape}');
+    expect(account).toHaveAttribute('aria-expanded', 'false');
+    expect(account).toHaveFocus();
+    await user.click(account);
+    await user.click(screen.getByRole('button', { name: 'Log out' }));
+    expect(logOut).toHaveBeenCalledOnce();
   });
 });

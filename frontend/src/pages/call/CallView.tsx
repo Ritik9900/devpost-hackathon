@@ -2,7 +2,7 @@
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react';
 import { Button } from '../../components/Button';
 import { Notice } from '../../components/Notice';
-import { LiveWave, Wave } from '../../components/Wave';
+import { Icon, type IconName } from '../../components/ui/Icon';
 import { config } from '../../config';
 import { checkTime, formatDay, formatDue, formatTime } from '../../domain/dates';
 import type { CaptionLine, Notes, Party } from '../../domain/types';
@@ -25,7 +25,7 @@ interface CallViewProps {
   state: CallState;
   controls: CallControls;
   /** null when the user taps replies instead of speaking. */
-  microphone: { on: boolean; muted: boolean; readLevel: () => number } | null;
+  microphone: { on: boolean; muted: boolean } | null;
   sound: boolean;
   followUps: boolean;
   /** Shown in place of the buttons once the call is over. */
@@ -45,17 +45,19 @@ export function CallView(props: CallViewProps) {
 
   return (
     <div className={styles.screen}>
-      <header className={styles.stage}>
+      <header className={styles.stage} data-part="1">
         <div className={styles.inner}>
           <div className={styles.titleRow}>
-            <Heading>{title}</Heading>
-            <span>
-              {scripted
-                ? 'Scripted preview. Nobody is dialled.'
-                : 'Simulated call. No real company is on the line.'}
-            </span>
+            <div>
+              <Heading>{title}</Heading>
+              <p>
+                {scripted
+                  ? 'Scripted preview. Nobody is dialled.'
+                  : 'Simulated call. No real company is on the line.'}
+              </p>
+            </div>
           </div>
-          <Lanes {...props} />
+          {live && <Participants {...props} />}
         </div>
       </header>
 
@@ -94,18 +96,15 @@ export function CallView(props: CallViewProps) {
         </div>
       </Main>
 
-      <div className={styles.bar}>
+      <div className={styles.bar} data-part="4">
         <div className={styles.inner}>{live ? <Commands {...props} /> : ending}</div>
       </div>
     </div>
   );
 }
 
-function Lanes({ company, state, microphone }: CallViewProps) {
-  const { speaking, witness, phase } = state;
-  const live = phase === 'live';
-  const away = witness === 'off' || witness === 'left';
-
+function Participants({ company, state, microphone }: CallViewProps) {
+  const { speaking, witness } = state;
   const witnessText = {
     off: 'Not on the call',
     waiting: 'Waiting to be introduced',
@@ -118,68 +117,21 @@ function Lanes({ company, state, microphone }: CallViewProps) {
     youText = microphone.muted ? 'Muted' : microphone.on ? 'Microphone on' : 'Microphone off';
   }
 
-  const lanes = [
-    {
-      party: 'you' as const,
-      name: 'You',
-      role: 'From',
-      number: config.numbers.from,
-      color: 'var(--you)',
-      text: youText,
-      faded: microphone?.muted ?? false,
-    },
-    {
-      party: 'company' as const,
-      name: company,
-      role: 'To',
-      number: config.numbers.to,
-      color: 'var(--company)',
-      text: 'On the call',
-      faded: false,
-    },
-    {
-      party: 'witness' as const,
-      name: 'AI witness',
-      role: 'Witness',
-      number: config.numbers.witness,
-      color: 'var(--witness)',
-      text: witnessText,
-      faded: away,
-    },
+  const people: [Party, string, string][] = [
+    ['you', 'You', youText],
+    ['company', company, 'On the call'],
+    ['witness', 'AI witness', witnessText],
   ];
 
-  return lanes.map(({ party, name, role, number, color, text, faded }, index) => {
-    const talking = live && speaking === party;
-    const useMicrophone = party === 'you' && live && !talking && microphone?.on && !microphone.muted;
-    return (
-      <div key={party} className={styles.lane} data-party={party} data-away={party === 'witness' && away}>
-        <div className={styles.who}>
-          <b>{name}</b>
-          <span>
-            {role} <span className={styles.number}>{number}</span>
-          </span>
-        </div>
-        <div className={styles.wave}>
-          {useMicrophone ? (
-            <LiveWave color={color} readLevel={microphone.readLevel} bars={90} height={52} />
-          ) : (
-            <Wave
-              color={color}
-              bars={90}
-              height={52}
-              seed={1 + index * 3}
-              talking={talking ? [[0, 1]] : []}
-              moving
-              faded={faded}
-            />
-          )}
-        </div>
-        <div className={styles.state} data-talking={talking}>
-          {live ? (talking ? 'Speaking' : text) : 'Call ended'}
-        </div>
-      </div>
-    );
-  });
+  return (
+    <ul aria-label="Participants" className={styles.people}>
+      {people.map(([party, name, status]) => (
+        <li key={party} data-party={party} data-speaking={speaking === party}>
+          <b>{name}</b> {speaking === party ? 'Speaking' : status}
+        </li>
+      ))}
+    </ul>
+  );
 }
 
 function Captions({ lines, live }: { lines: CaptionLine[]; live: boolean }) {
@@ -190,7 +142,7 @@ function Captions({ lines, live }: { lines: CaptionLine[]; live: boolean }) {
   }, [lines]);
 
   return (
-    <section className={styles.captions} aria-label="Captions">
+    <section className={styles.captions} aria-label="Captions" data-part="2">
       <div className={styles.captionsTop}>
         <h2>Captions</h2>
         <span>Gone when the call ends</span>
@@ -222,7 +174,7 @@ function Highlighted({ text, part }: { text: string; part: string | undefined })
   );
 }
 
-function NotesCard({ state, followUps }: CallViewProps) {
+function NotesCard({ state, followUps, scripted }: CallViewProps) {
   const { notes, witness, phase } = state;
   const empty = {
     off: phase === 'live' ? 'Nothing yet. The witness isn’t on the call.' : 'Nothing. The witness wasn’t on the call.',
@@ -232,17 +184,27 @@ function NotesCard({ state, followUps }: CallViewProps) {
   }[witness];
 
   return (
-    <section className={styles.notes} data-empty={!notes} aria-label="What the witness noted" aria-live="polite">
-      <h2>What the witness noted</h2>
-      {notes ? <NoteDetails notes={notes} followUps={followUps} /> : <p className={styles.emptyNote}>{empty}</p>}
+    <section
+      className={styles.notes}
+      data-part="3"
+      aria-label="What the witness noted"
+      aria-live="polite"
+    >
+      <h2>
+        <Icon name="note" size={22} />
+        What the witness noted
+      </h2>
+      {notes ? <NoteDetails notes={notes} followUps={followUps} scripted={scripted} /> : <p className={styles.emptyNote}>{empty}</p>}
     </section>
   );
 }
 
-function NoteDetails({ notes, followUps }: { notes: Notes; followUps: boolean }) {
+function NoteDetails({ notes, followUps, scripted }: { notes: Notes; followUps: boolean; scripted: boolean }) {
   return (
     <>
-      <b className={styles.what}>{notes.what}</b>
+      <b key={notes.what} className={styles.what}>
+        {notes.what}
+      </b>
       <dl className={styles.facts}>
         <div>
           <dt>Due by</dt>
@@ -267,7 +229,7 @@ function NoteDetails({ notes, followUps }: { notes: Notes; followUps: boolean })
       </dl>
       {notes.hedged && <p className={styles.doubt}>They said “should”, not “will”.</p>}
       <p className={styles.check}>
-        <CheckText notes={notes} followUps={followUps} />
+        {scripted ? <CheckText notes={notes} followUps={followUps} /> : 'Live follow-ups depend on consent and availability.'}
       </p>
     </>
   );
@@ -287,22 +249,22 @@ function CheckText({ notes, followUps }: { notes: Notes; followUps: boolean }) {
   );
 }
 
-function Commands({ state, controls, microphone, sound }: CallViewProps) {
+function Commands({ state, controls, microphone, sound, scripted }: CallViewProps) {
   const { busy, next, witness, notes } = state;
   const listening = witness === 'listening';
 
   const tip = {
-    add: 'the company agreed, so add the witness.',
-    introduce: 'ask it to introduce itself. It notes nothing before that.',
-    recap: 'ask what it got, or see what happens when someone objects.',
+    add: 'the company agreed to let the witness join.',
+    introduce: 'introduce the witness before taking notes.',
+    recap: 'ask for a read-back.',
     end: witness === 'left' ? 'end the call. Nothing was kept.' : 'if the notes are right, end the call.',
   }[next];
 
-  const buttons: { command: CallCommand; label: string; ready: boolean }[] = [
-    { command: 'add', label: 'Add the witness', ready: witness === 'off' },
-    { command: 'introduce', label: '“Introduce yourself”', ready: witness === 'waiting' },
-    { command: 'recap', label: '“What did you get?”', ready: listening },
-    { command: 'object', label: 'Have the company object', ready: listening && notes !== null },
+  const buttons: { command: CallCommand; label: string; icon: IconName; ready: boolean }[] = [
+    { command: 'add', label: 'Add the witness', icon: 'plus', ready: witness === 'off' },
+    { command: 'introduce', label: '“Introduce yourself”', icon: 'message', ready: witness === 'waiting' },
+    { command: 'recap', label: '“What did you get?”', icon: 'note', ready: listening },
+    { command: 'object', label: 'Have the company object', icon: 'ban', ready: listening && notes !== null },
   ];
 
   return (
@@ -312,9 +274,9 @@ function Commands({ state, controls, microphone, sound }: CallViewProps) {
           {busy ? (
             <>
               Listening to the call…{' '}
-              <Button look="text" className={styles.skip} onClick={controls.skip}>
+              {scripted && <Button look="text" className={styles.skip} onClick={controls.skip}>
                 Skip ahead
-              </Button>
+              </Button>}
             </>
           ) : (
             <>
@@ -324,29 +286,36 @@ function Commands({ state, controls, microphone, sound }: CallViewProps) {
           )}
         </p>
         <div className={styles.buttons}>
-          {buttons.map(({ command, label, ready }) => (
+          {buttons.filter((button) => button.ready).map(({ command, label, icon }) => (
             <Button
               key={command}
               look={command === next ? 'primary' : 'outline'}
-              disabled={busy || !ready}
+              disabled={busy}
               onClick={() => controls.command(command)}
             >
+              <Icon name={icon} size={18} />
               {label}
             </Button>
           ))}
         </div>
-        <SayBox busy={busy} witnessHere={listening || witness === 'waiting'} onSay={controls.say} />
+        <details className={styles.custom}>
+          <summary>Say something else</summary>
+          <SayBox busy={busy} witnessHere={listening || witness === 'waiting'} onSay={controls.say} />
+        </details>
       </div>
       <div className={styles.buttons}>
         {microphone && (
-          <Button look="darkOutline" aria-pressed={microphone.muted} onClick={controls.toggleMute}>
-            {microphone.muted ? 'Unmute' : 'Mute'}
+          <Button look="darkOutline" onClick={controls.toggleMute}>
+            <Icon name={microphone.muted ? 'micOff' : 'mic'} size={18} />
+            {microphone.muted ? 'Unmute me' : 'Mute me'}
           </Button>
         )}
-        <Button look="darkOutline" aria-pressed={!sound} onClick={controls.toggleSound}>
-          {sound ? 'Sound off' : 'Sound on'}
-        </Button>
+        {(scripted || !microphone) && <Button look="darkOutline" onClick={controls.toggleSound}>
+          <Icon name={sound ? 'volume' : 'volumeOff'} size={18} />
+          {sound ? 'Turn sound off' : 'Turn sound on'}
+        </Button>}
         <Button look="danger" onClick={controls.hangUp}>
+          <Icon name="phoneOff" size={18} />
           End call
         </Button>
       </div>
@@ -384,7 +353,7 @@ function SayBox({ busy, witnessHere, onSay }: SayBoxProps) {
         maxLength={200}
         autoComplete="off"
         aria-label="Say something else"
-        placeholder="Say something else"
+        placeholder="Say something else…"
         onChange={(event) => setText(event.target.value)}
       />
       <Button type="submit" look="outline" disabled={!ready}>

@@ -6,11 +6,20 @@
   min-height: 3.25rem;
   padding: 0 1.4rem;
   border: 2px solid transparent;
-  border-radius: 0.5rem;
+  border-radius: var(--radius-sm);
   font-weight: 700;
   line-height: 1.2;
   text-align: center;
   text-decoration: none;
+  transition: background-color 0.15s, border-color 0.15s, color 0.15s, box-shadow 0.15s, transform 0.15s var(--ease);
+}
+
+.button svg {
+  flex: none;
+}
+
+.button:active:not(:disabled):not(.text) {
+  transform: translateY(1px);
 }
 
 .small {
@@ -34,6 +43,7 @@
 }
 
 .primary:hover {
+  box-shadow: 0 6px 18px rgb(47 69 197 / 24%);
   border-color: var(--blue-deep);
   background: var(--blue-deep);
   color: var(--white);

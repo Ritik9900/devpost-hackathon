@@ -10,7 +10,7 @@ import type { CallSession } from '../services/calls';
 import { readStored, writeStored } from '../services/storage';
 import { WorkspaceContext, type NewCall, type Preferences, type Workspace } from './workspaceContext';
 
-const DEFAULTS: Preferences = { mode: 'speak', followUps: true, sound: true, microphoneId: '' };
+const DEFAULTS: Preferences = { mode: 'tap', followUps: false, sound: true, microphoneId: '' };
 
 interface Usage {
   day: string;
@@ -75,17 +75,15 @@ export function WorkspaceProvider({ userId, children }: { userId: string; childr
     setPromises((all) => all.map((promise) => (promise.id === id ? update(promise) : promise)));
   }, []);
 
-  const followUpsAllowed = useRef(preferences.followUps);
-  useEffect(() => {
-    followUpsAllowed.current = preferences.followUps;
-  }, [preferences.followUps]);
-
   const callsLeft = isLive ? server.callsLeft : Math.max(0, config.dailyCallLimit - usage.count);
+  const activeConsent = useRef<{ allowed: boolean } | null>(null);
 
   const startCall = useCallback(
-    ({ sample = false, ...options }: NewCall): string | null => {
+    ({ sample = false, allowFollowUp = false, ...options }: NewCall): string | null => {
       if (!sample && callsLeft === 0) return null;
       callRef.current?.hangUp();
+      const consent = { allowed: allowFollowUp };
+      activeConsent.current = consent;
       const session = (sample ? sampleCalls : calls).start({ ...options, sound: preferences.sound });
       const stop = session.subscribe(() => {
         const { phase, notes, readBack } = session.getState();
@@ -100,7 +98,7 @@ export function WorkspaceProvider({ userId, children }: { userId: string; childr
         const saved = promiseFromCall(
           { id: session.id, scenario: session.scenario, notes, readBack, calledAt: session.calledAt, previous: session.previous },
           {
-            allowed: followUpsAllowed.current && config.callbacksEnabled,
+            allowed: consent.allowed && config.callbacksEnabled,
             delaySeconds: config.followUpSeconds,
             now: new Date(),
           },
@@ -109,6 +107,7 @@ export function WorkspaceProvider({ userId, children }: { userId: string; childr
       });
       callRef.current = session;
       setCall(session);
+      storePreferences((current) => ({ ...current, followUps: allowFollowUp }));
       if (!sample && !isLive) setUsage(({ day, count }) => ({ day, count: count + 1 }));
       if (!sample && isLive) server.callStarted();
       return session.id;
@@ -129,7 +128,10 @@ export function WorkspaceProvider({ userId, children }: { userId: string; childr
       refresh: () => (isLive ? server.refreshSoon() : undefined),
       removePromise: (id) =>
         isLive ? server.remove(id) : setPromises((all) => all.filter((promise) => promise.id !== id)),
-      clearPromises: () => (isLive ? server.clear() : setPromises([])),
+      clearPromises: async () => {
+        if (isLive) await server.clear();
+        else setPromises([]);
+      },
       call,
       callsLeft,
       canRing,
@@ -142,9 +144,9 @@ export function WorkspaceProvider({ userId, children }: { userId: string; childr
             missed: () => server.refreshSoon(),
             putOff: () => server.refreshSoon(),
             cancel: (id) => server.cancelFollowUp(id),
-            stopAll: () => {
+            stopAll: async () => {
+              await server.stopFollowUps();
               setPreferences({ followUps: false });
-              server.stopFollowUps();
             },
             callNow: (id) => server.callNow(id),
           }
@@ -154,7 +156,8 @@ export function WorkspaceProvider({ userId, children }: { userId: string; childr
             missed: (id) => change(id, (promise) => ({ ...promise, ringAt: null, missedCall: true })),
             putOff: (id) => change(id, (promise) => putOff(promise, new Date(), config.followUpSeconds)),
             cancel: (id) => change(id, withoutFollowUp),
-            stopAll: () => {
+            stopAll: async () => {
+              if (activeConsent.current) activeConsent.current.allowed = false;
               setPreferences({ followUps: false });
               setPromises((all) => all.map(withoutFollowUp));
             },

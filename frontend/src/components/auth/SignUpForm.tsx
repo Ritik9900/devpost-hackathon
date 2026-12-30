@@ -1,5 +1,5 @@
 import { useState, type FormEvent } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useLocation } from 'react-router-dom';
 import { config } from '../../config';
 import { AuthError, isEmail } from '../../services/auth';
 import { useAuth } from '../../state/authContext';
@@ -9,6 +9,7 @@ import { PasswordField, TextField } from './TextField';
 import styles from './forms.module.css';
 
 export function SignUpForm() {
+  const { state } = useLocation();
   const { signUp } = useAuth();
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
@@ -38,7 +39,7 @@ export function SignUpForm() {
   if (taken) {
     emailError = (
       <>
-        This email already has an account. <Link to="/login">Log in instead</Link>
+        This email already has an account. <Link to="/login" state={state}>Log in instead</Link>
       </>
     );
   } else if (tried && !isEmail(email)) {

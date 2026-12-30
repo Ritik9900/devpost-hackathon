@@ -13,7 +13,7 @@ import { speaker } from '../../services';
 import { startRingtone } from '../../services/ringtone';
 import { useWorkspace } from '../../state/workspaceContext';
 import { ResultCard, type ResultCardState } from './ResultCard';
-import { Wave } from '../../components/Wave';
+import { Icon } from '../../components/ui/Icon';
 import styles from './FollowUp.module.css';
 
 export function FollowUp() {
@@ -25,7 +25,11 @@ export function FollowUp() {
   if (!promise) {
     return (
       <Page title="Nothing to follow up">
-        <Notice title="Nothing to follow up" actions={<ButtonLink to="/promises">See all promises</ButtonLink>}>
+        <Notice
+          heading="h1"
+          title="Nothing to follow up"
+          actions={<ButtonLink to="/promises">See all promises</ButtonLink>}
+        >
           This promise was deleted, or it’s more than {config.testDataHours} hours old.
         </Notice>
       </Page>
@@ -75,7 +79,7 @@ function FollowUpCall({ promise }: { promise: PromiseRecord }) {
 
     if (step.result) followUps.recordResult(facts.id, step.result.status, step.result.told);
     if (step.effect === 'again') followUps.putOff(facts.id);
-    if (step.effect === 'off') followUps.stopAll();
+    if (step.effect === 'off') void followUps.stopAll();
   }
 
   const checkAt = facts.checkAt ? new Date(facts.checkAt) : null;
@@ -85,6 +89,7 @@ function FollowUpCall({ promise }: { promise: PromiseRecord }) {
     return (
       <Page title="You missed the witness">
         <Notice
+          heading="h1"
           urgent
           tone="witness"
           title="You missed the witness"
@@ -129,14 +134,6 @@ function FollowUpCall({ promise }: { promise: PromiseRecord }) {
             <h1>Follow-up call</h1>
             <p>{when}</p>
           </div>
-          <div className={styles.wave}>
-            <Wave color="var(--ink)" bars={80} height={52} seed={path.length} talking={[[0, 0.7]]} />
-          </div>
-          <p>
-            Witness <b className="mono">{config.numbers.witness}</b>
-            <br />
-            to you <b className="mono">{config.numbers.from}</b>
-          </p>
         </div>
       </header>
 
@@ -169,7 +166,11 @@ function FollowUpCall({ promise }: { promise: PromiseRecord }) {
             </div>
           ) : (
             <div className={`${styles.answers} ${styles.buttons}`}>
-              <ButtonLink to="/promises">See all promises</ButtonLink>
+              {result ? (
+                <ButtonLink to={`/promises?show=${facts.id}`}>Review promise details</ButtonLink>
+              ) : (
+                <ButtonLink to="/promises">Back to promises</ButtonLink>
+              )}
               {result && (
                 <Button look="outline" onClick={() => setPath(['hello', 'ask'])}>
                   Try a different answer
@@ -184,6 +185,7 @@ function FollowUpCall({ promise }: { promise: PromiseRecord }) {
           told={result?.told ?? null}
           heard={`${facts.notes.what}${facts.notes.due ? `, by ${formatDue(facts.notes.due)}` : ''}`}
           reference={facts.notes.reference}
+          requirement={facts.notes.need}
         />
       </main>
     </div>
@@ -215,9 +217,11 @@ function Ringing({ when, onAnswer, onDecline }: { when: string; onAnswer: () => 
       <div className={styles.pickUp}>
         <div className={styles.buttons}>
           <Button look="dark" className={styles.answer} onClick={onAnswer} autoFocus>
+            <Icon name="phone" size={24} />
             Answer
           </Button>
           <Button look="darkOutline" className={styles.answer} onClick={onDecline}>
+            <Icon name="phoneOff" size={24} />
             Not now
           </Button>
         </div>

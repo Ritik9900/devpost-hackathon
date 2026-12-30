@@ -1,6 +1,14 @@
 .scroller {
-  overflow-x: auto;
-  padding-bottom: 0.5rem;
+  position: relative;
+}
+
+/* Hidden from sight, not from screen readers, while the diagram is showing. */
+.flow {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
 }
 
 .diagram {
@@ -17,6 +25,32 @@
   fill: none;
   stroke: var(--ink);
   stroke-width: 2;
+}
+
+/* One signal travels the route of a call, once, then the diagram is still. */
+.diagram .pulse {
+  stroke: var(--blue);
+  stroke-width: 5;
+  stroke-linecap: round;
+  stroke-dasharray: 14 200;
+  stroke-dashoffset: 14;
+  opacity: 0;
+  animation: pulse 0.7s ease-in-out both;
+}
+
+@keyframes pulse {
+  0% {
+    opacity: 0;
+    stroke-dashoffset: 14;
+  }
+  15%,
+  85% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+    stroke-dashoffset: -122;
+  }
 }
 
 .diagram marker path {
@@ -70,4 +104,51 @@
   font-size: 15px;
   line-height: 18px;
   text-align: center;
+}
+
+@media (width < 84rem) {
+  .diagram {
+    zoom: 0.8;
+  }
+}
+
+/* Too narrow for the diagram, so the same steps are shown as a list. */
+@media (width < 68rem) {
+  .diagram {
+    display: none;
+  }
+
+  .flow {
+    position: static;
+    display: flex;
+    flex-direction: column;
+    gap: 0.75rem;
+    width: auto;
+    height: auto;
+    clip-path: none;
+    counter-reset: flow;
+  }
+
+  .flow li {
+    display: flex;
+    gap: 0.875rem;
+    padding: 1rem 1.125rem;
+    border-radius: var(--radius);
+    background: var(--mist);
+    counter-increment: flow;
+  }
+
+  .flow li::before {
+    display: grid;
+    flex: none;
+    place-items: center;
+    width: 1.75rem;
+    height: 1.75rem;
+    border-radius: 50%;
+    background: var(--ink);
+    color: var(--white);
+    content: counter(flow);
+    font-size: 0.875rem;
+    font-weight: 700;
+  }
 }

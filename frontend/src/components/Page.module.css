@@ -1,5 +1,6 @@
 .main {
-  padding-block: 3rem 5rem;
+  min-height: calc(100dvh - var(--header-height) - 6rem);
+  padding-block: clamp(2rem, 4vw, 3.25rem) clamp(4rem, 7vw, 6rem);
 }
 
 .footer {
@@ -8,16 +9,19 @@
   font-size: 1rem;
 }
 
-.footerRow {
+.footerRow,
+.footerRow nav {
   display: flex;
   flex-wrap: wrap;
-  justify-content: space-between;
-  gap: 0.5rem 2rem;
-  padding-block: 1.5rem 2rem;
+  align-items: center;
+  gap: 0.5rem 1.5rem;
 }
 
-.links {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.5rem 1.75rem;
+.footerRow {
+  justify-content: space-between;
+  padding-block: 1.5rem;
+}
+
+.footerRow a {
+  padding-block: 0.625rem;
 }

@@ -87,7 +87,7 @@ describe('ServerAuth', () => {
 
 describe('LiveCall', () => {
   function fakePhone() {
-    const line = { on: vi.fn(), disconnect: vi.fn() };
+    const line = { on: vi.fn(), disconnect: vi.fn(), mute: vi.fn() };
     return { phone: { connect: vi.fn(() => Promise.resolve(line)) } as unknown as VoicePhone, line };
   }
 
@@ -114,6 +114,13 @@ describe('LiveCall', () => {
   it('a simulated caller needs no microphone; the browser listens only with sound on', async () => {
     const { phone } = await start('ai');
     expect(phone.connect).not.toHaveBeenCalled();
+  });
+
+  it('mutes and unmutes the actual browser voice connection', async () => {
+    const { call, line } = await start();
+    call.setMuted(true);
+    call.setMuted(false);
+    expect(line.mute.mock.calls).toEqual([[true], [false]]);
   });
 
   it('draws captions, the witness state and its notes from server events', async () => {

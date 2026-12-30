@@ -31,9 +31,10 @@ interface ResultCardProps {
   heard: string;
   told: string | null;
   reference: string;
+  requirement?: string;
 }
 
-export function ResultCard({ state, heard, told, reference }: ResultCardProps) {
+export function ResultCard({ state, heard, told, reference, requirement }: ResultCardProps) {
   const { ring, title, text } = CARDS[state];
   const open = state === 'unchecked' || state === 'kept' || state === 'partial' || state === 'broken';
   return (
@@ -61,6 +62,12 @@ export function ResultCard({ state, heard, told, reference }: ResultCardProps) {
             <dt>Reference</dt>
             <dd className={styles.reference}>{reference}</dd>
           </div>
+          {requirement && requirement !== 'Nothing' && (
+            <div>
+              <dt>What you need to do</dt>
+              <dd>{requirement}</dd>
+            </div>
+          )}
         </dl>
       )}
     </section>

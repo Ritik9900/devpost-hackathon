@@ -6,6 +6,7 @@ export function NotFound() {
   return (
     <Page title="Page not found">
       <Notice
+        heading="h1"
         title="There’s nothing at this address"
         actions={
           <ButtonLink look="dark" to="/">

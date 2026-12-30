@@ -1,13 +1,16 @@
 /** Connects the call screen to the current call, the microphone and the number keys. */
-import { useEffect, useState, useSyncExternalStore } from 'react';
+import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { useParams } from 'react-router-dom';
-import { ButtonLink } from '../../components/Button';
+import { Button, ButtonLink } from '../../components/Button';
 import { Notice } from '../../components/Notice';
 import { Page, PageTitle } from '../../components/Page';
 import { config } from '../../config';
+import { recapText } from '../../domain/script';
 import { useCountdown } from '../../hooks/useCountdown';
 import { useMicrophone } from '../../hooks/useMicrophone';
 import type { CallSession } from '../../services/calls';
+import { LiveCall as VoiceCall } from '../../services/liveCall';
+import { speaker } from '../../services';
 import { useWorkspace } from '../../state/workspaceContext';
 import styles from './Call.module.css';
 import { CallView } from './CallView';
@@ -19,7 +22,11 @@ export function Call() {
   if (!call || call.id !== id) {
     return (
       <Page title="This call is over">
-        <Notice title="This call is over" actions={<ButtonLink to="/call/new">Start a test call</ButtonLink>}>
+        <Notice
+          heading="h1"
+          title="This call is over"
+          actions={<ButtonLink to="/call/new">Start a test call</ButtonLink>}
+        >
           Reloading the page or leaving it ends the call. If the witness noted a promise, it’s in your promises.
         </Notice>
       </Page>
@@ -34,9 +41,10 @@ function LiveCall({ session }: { session: CallSession }) {
   const [muted, setMuted] = useState(false);
   const live = state.phase === 'live';
   const speaking = preferences.mode === 'speak';
+  const voiceCall = session instanceof VoiceCall ? session : null;
 
   const microphone = useMicrophone({
-    enabled: live && speaking,
+    enabled: live && session.scripted && speaking,
     deviceId: preferences.microphoneId,
     // Not while others talk, or the voices from the speakers would count as the user.
     muted: muted || state.busy,
@@ -68,7 +76,9 @@ function LiveCall({ session }: { session: CallSession }) {
         company={session.scenario.company}
         scripted={session.scripted}
         state={state}
-        microphone={speaking ? { on: microphone.status === 'on', muted, readLevel: microphone.readLevel } : null}
+        microphone={(session.scripted && speaking) || voiceCall?.mode === 'you'
+          ? { on: voiceCall ? state.online && !state.busy : microphone.status === 'on', muted }
+          : null}
         sound={preferences.sound}
         followUps={preferences.followUps && config.callbacksEnabled}
         controls={{
@@ -76,7 +86,10 @@ function LiveCall({ session }: { session: CallSession }) {
           say: (text, to) => session.say(text, to),
           skip: () => session.skip(),
           hangUp: () => session.hangUp(),
-          toggleMute: () => setMuted(!muted),
+          toggleMute: () => {
+            voiceCall?.setMuted(!muted);
+            setMuted(!muted);
+          },
           toggleSound: () => {
             session.setSound(!preferences.sound);
             setPreferences({ sound: !preferences.sound });
@@ -90,12 +103,22 @@ function LiveCall({ session }: { session: CallSession }) {
 
 function Ending({ session }: { session: CallSession }) {
   const { promises } = useWorkspace();
+  const [recap, setRecap] = useState(false);
+  const reading = useRef(false);
   const saved = promises.find((promise) => promise.id === session.id);
   const seconds = useCountdown(saved?.ringAt ?? null);
+  const notes = session.getState().notes;
+  const summary = notes ? recapText(session.scenario, notes, session.calledAt) : null;
+
+  useEffect(() => () => {
+    if (reading.current) speaker.stop();
+  }, []);
 
   let title = 'Call ended';
   let text = 'The witness’s notes are in your promises. It won’t call you back.';
-  if (!saved) {
+  if (!session.scripted && session.getState().notes) {
+    text = 'Open My promises to see the saved notes and any scheduled follow-up.';
+  } else if (!saved) {
     title = 'No promise on this call';
     text =
       session.getState().witness === 'left'
@@ -110,13 +133,26 @@ function Ending({ session }: { session: CallSession }) {
       <div>
         <h2>{title}</h2>
         <p>{text}</p>
+        {recap && <p aria-live="polite">{summary}</p>}
       </div>
       <div className={styles.actions}>
+        {summary && <Button look="outline" aria-expanded={recap} onClick={() => {
+          if (recap && reading.current) speaker.stop();
+          setRecap(!recap);
+        }}>Private recap</Button>}
+        {recap && summary && speaker.available && (
+          <Button look="text" onClick={() => {
+            speaker.setEnabled(true);
+            reading.current = true;
+            void speaker.say(summary, 'witness');
+          }}>Listen to recap</Button>
+        )}
         {/* A real follow-up keeps its own time, so only a scripted one can be skipped to. */}
         {saved?.ringAt && session.scripted && (
           <ButtonLink to={`/followup/${saved.id}`}>Skip ahead to the follow-up</ButtonLink>
         )}
-        {saved && !saved.ringAt && <ButtonLink to="/promises">See all promises</ButtonLink>}
+        {saved && <ButtonLink to={`/promises?show=${saved.id}`}>See saved promise</ButtonLink>}
+        {!saved && !session.scripted && <ButtonLink to="/promises">See all promises</ButtonLink>}
         <ButtonLink look={saved ? 'outline' : 'primary'} to="/call/new">
           Call again
         </ButtonLink>

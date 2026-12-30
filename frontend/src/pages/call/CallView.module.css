@@ -1,7 +1,7 @@
 .screen {
   display: flex;
   flex-direction: column;
-  min-height: 100vh;
+  min-height: 100dvh;
   background: var(--white);
 }
 
@@ -12,7 +12,6 @@
   padding-inline: clamp(1.25rem, 3vw, 2rem);
 }
 
-/* The three lines */
 .stage {
   padding-block: 1rem 1.25rem;
   background: var(--ink);
@@ -34,60 +33,31 @@
   line-height: 1.3;
 }
 
-.titleRow span {
+.titleRow p {
   color: var(--on-dark);
-  font-size: 1rem;
+  font-size: var(--text-small);
 }
 
-.lane {
+.people {
   display: flex;
   flex-wrap: wrap;
-  align-items: center;
-  gap: 0.4rem 1.75rem;
-  min-height: 4.25rem;
-  padding-block: 0.75rem;
+  gap: 0.375rem 2.5rem;
+  padding-top: 0.875rem;
   border-top: 1px solid var(--rule-dark);
-}
-
-.who {
-  flex: 0 0 14.75rem;
   color: var(--on-dark);
   font-size: 1rem;
-  line-height: 1.35;
 }
 
-.who b {
-  display: block;
-  color: var(--white);
-  font-size: 1.1875rem;
-}
-
-.lane[data-party="witness"] .who b {
-  color: var(--witness);
-}
-
-.number {
-  color: var(--white);
-  font-family: var(--mono);
-}
-
-.wave {
-  flex: 1 1 17.5rem;
-  min-width: 0;
-}
-
-.state {
-  flex: 0 0 13rem;
-  color: var(--on-dark);
-  font-size: 1.0625rem;
-  font-weight: 600;
-}
-
-.state[data-talking="true"] {
+.people b {
+  margin-right: 0.375rem;
   color: var(--white);
 }
 
-.lane[data-party="witness"][data-away="false"] .state {
+.people [data-speaking="true"] {
+  color: var(--white);
+}
+
+.people [data-party="witness"] b {
   color: var(--witness);
 }
 
@@ -135,7 +105,7 @@
 }
 
 .log {
-  flex: 1 0 clamp(16rem, 100vh - 37rem, 24.5rem);
+  flex: 1 0 clamp(16rem, 100vh - 38rem, 24.5rem);
   height: 0;
   padding-top: 0.6rem;
   overflow-y: auto;
@@ -147,7 +117,8 @@
   gap: 1rem;
   margin-bottom: 0.25rem;
   padding: 0.5rem 0.875rem;
-  border-radius: 0.375rem;
+  border-radius: var(--radius-sm);
+  animation: page-in 0.25s var(--ease);
 }
 
 .caption b {
@@ -156,6 +127,7 @@
 
 .caption span {
   min-width: 0;
+  overflow-wrap: anywhere;
 }
 
 .caption[data-who="witness"] {
@@ -185,12 +157,14 @@
   gap: 1.125rem;
   min-width: 0;
   padding: 1.5rem 1.625rem;
-  border-radius: 0.625rem;
-  background: var(--witness);
+  border-radius: var(--radius-lg);
+  background: var(--note);
 }
 
-.notes[data-empty="true"] {
-  background: var(--note);
+.notes h2 {
+  display: flex;
+  align-items: center;
+  gap: 0.625rem;
 }
 
 .emptyNote {
@@ -200,6 +174,7 @@
 }
 
 .what {
+  animation: page-in 0.35s var(--ease);
   font-size: 1.6875rem;
   line-height: 1.2;
   letter-spacing: -0.01em;
@@ -255,7 +230,7 @@
 
 /* Things to say */
 .bar {
-  padding-block: 1.25rem 1.5rem;
+  padding-block: 1rem 1.125rem;
   border-top: 1px solid var(--rule);
   background: var(--haze);
 }
@@ -294,9 +269,23 @@
   padding-top: 2.25rem;
 }
 
-/* Lets all four commands sit on one line beside the call buttons. */
 .commands .buttons button {
-  padding-inline: 1.1rem;
+  gap: 0.5rem;
+  min-height: 2.875rem;
+  padding-inline: 0.875rem;
+  font-size: 1rem;
+}
+
+.custom summary {
+  width: fit-content;
+  padding-block: 0.625rem;
+  color: var(--blue);
+  font-size: 1rem;
+  cursor: pointer;
+}
+
+.custom summary:hover {
+  color: var(--blue-deep);
 }
 
 .say {
@@ -310,11 +299,17 @@
 .say input {
   flex: 1 1 14rem;
   min-width: 0;
-  min-height: 3.25rem;
+  min-height: 2.875rem;
   padding: 0 1rem;
   border: 2px solid var(--control);
-  border-radius: 0.5rem;
+  border-radius: var(--radius-sm);
   background: var(--white);
+}
+
+.say button {
+  min-height: 2.875rem;
+  padding-inline: 1rem;
+  font-size: 1rem;
 }
 
 .say input::placeholder {
@@ -322,18 +317,17 @@
   opacity: 1;
 }
 
+/* With room to spare, the controls stay put while captions grow. */
+@media (width >= 75rem) and (height >= 50rem) {
+  .bar {
+    position: sticky;
+    bottom: 0;
+  }
+}
+
 @media (max-width: 48rem) {
-  .wave {
-    order: 3;
-    flex-basis: 100%;
-  }
-
-  .who {
-    flex: 1 1 13rem;
-  }
-
-  .state {
-    flex: 0 1 auto;
+  .people {
+    flex-direction: column;
   }
 
   .caption {

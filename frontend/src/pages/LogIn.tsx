@@ -9,15 +9,16 @@ import styles from './Auth.module.css';
 export function LogIn() {
   const { user } = useAuth();
   // Set by RequireAuth when someone opens a private page first.
-  const from = (useLocation().state as { from?: string } | null)?.from;
-  if (user) return <Navigate to={from ?? '/call/new'} replace />;
+  const { state } = useLocation();
+  const from = (state as { from?: string } | null)?.from;
+  if (user) return <Navigate to={from ?? '/promises'} replace />;
   return (
     <SplitLayout
       narrow
       corner={
         <>
           New here?{' '}
-          <Link className={styles.switch} to="/signup">
+          <Link className={styles.switch} to="/signup" state={state}>
             Sign up
           </Link>
         </>

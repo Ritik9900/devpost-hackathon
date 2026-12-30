@@ -4,10 +4,13 @@ import { ButtonLink } from '../../components/Button';
 import { Page } from '../../components/Page';
 import { STATUS_WORDS } from '../../components/status';
 import { StatusRing } from '../../components/StatusRing';
+import { Icon, type IconName } from '../../components/ui/Icon';
+import { PageHeader } from '../../components/ui/PageHeader';
 import { config } from '../../config';
 import { SCENARIOS } from '../../domain/scenarios';
 import { withWakePhrase } from '../../domain/script';
 import type { Outcome } from '../../domain/types';
+import { useActiveSection } from '../../hooks/useActiveSection';
 import { useAuth } from '../../state/authContext';
 import { CallView } from '../call/CallView';
 import styles from './Guide.module.css';
@@ -22,36 +25,43 @@ const SECTIONS = [
   { id: 'help', name: 'If something goes wrong' },
   { id: 'privacy', name: 'Privacy' },
 ];
+const SECTION_IDS = SECTIONS.map(({ id }) => id);
 
-const STEPS: { title: string; text: string; say?: string }[] = [
+const STEPS: { icon: IconName; title: string; text: string; say?: string }[] = [
   {
+    icon: 'settings',
     title: 'Get ready',
-    text: 'Sign up with an email and a password. Then choose whether to speak or tap your replies. If you speak, allow the microphone when the browser asks. Say yes to the follow-up call, or you’ll miss the second half.',
+    text: 'The homepage demo needs no account. To save notes, sign up and open New call. On that screen you can choose a scenario and see how to opt in to a follow-up.',
   },
   {
+    icon: 'list',
     title: 'Choose a call',
-    text: 'Pick who you’re calling and how the representative behaves. The three numbers show who will be joined together: From is you, To is the company, Witness is the AI.',
+    text: 'Pick a scenario. Open Advanced options to try a different representative response or check your sound.',
   },
   {
+    icon: 'phone',
     title: 'Talk to the company',
     text: 'The call opens with your problem. You ask permission before you add anyone.',
     say: 'Can I add an AI to note what’s promised?',
   },
   {
+    icon: 'plus',
     title: 'Add the witness',
-    text: 'Select “Add the witness”, then ask it to introduce itself. It notes nothing until it has finished.',
-    say: withWakePhrase(config.wakePhrase, 'introduce yourself.'),
+    text: 'Once everyone agrees, select “Add the witness”. It introduces itself automatically in the browser preview. On a live call, follow the introduction prompt. It starts taking notes only after the announcement.',
   },
   {
+    icon: 'note',
     title: 'Get a promise',
     text: 'You ask what they’ll do and by when. The witness stays silent, and its notes appear on the yellow card as it hears them.',
   },
   {
+    icon: 'volume',
     title: 'Check it out loud',
     text: 'Ask for a read-back while the company is still there. Correct anything that’s wrong, and only that detail changes.',
     say: withWakePhrase(config.wakePhrase, 'what did you get?'),
   },
   {
+    icon: 'check',
     title: 'Answer the follow-up',
     text: 'End the call and keep this tab open. One minute later the witness rings and asks whether the promise was kept. Tell it only part of it happened, and it gives you the facts for your next call.',
   },
@@ -85,12 +95,23 @@ const HELP = [
 
 export function Guide() {
   const { user } = useAuth();
+  const reading = useActiveSection(SECTION_IDS);
   return (
-    <Page title="How to use it">
+    <Page title="User guide">
+      <PageHeader
+        title="User guide"
+        description="Try a simulated call in your browser. You play the customer."
+        actions={
+          <ButtonLink to={user ? '/call/new' : '/signup'}>
+            <Icon name="phone" size={18} />
+            Start a test call
+          </ButtonLink>
+        }
+      />
       <div className={styles.columns}>
         <nav aria-label="On this page" className={styles.contents}>
           {SECTIONS.map(({ id, name }) => (
-            <a key={id} href={`#${id}`}>
+            <a key={id} href={`#${id}`} aria-current={id === reading ? 'location' : undefined}>
               {name}
             </a>
           ))}
@@ -98,18 +119,17 @@ export function Guide() {
 
         <div className={styles.sections}>
           <section id="walkthrough">
-            <h1>How to use it</h1>
-            <p className={styles.intro}>
-              You can test everything alone, in this browser, in about three minutes. You play the customer. A second
-              voice plays the company. The AI witness listens to both.
-            </p>
+            <h2>Your first test call</h2>
             <ol className={styles.steps}>
-              {STEPS.map(({ title, text, say }, index) => (
+              {STEPS.map(({ icon, title, text, say }, index) => (
                 <li key={title}>
-                  <h2>
-                    {index + 1}. {title}
-                  </h2>
+                  <span className={styles.stepIcon}>
+                    <Icon name={icon} size={22} />
+                  </span>
                   <div>
+                    <h3>
+                      {index + 1}. {title}
+                    </h3>
                     <p>{text}</p>
                     {say && <p className={styles.quote}>“{say}”</p>}
                   </div>
@@ -123,8 +143,7 @@ export function Guide() {
             <CallPicture />
             <ol className={styles.legend}>
               <li>
-                <b>1. The three lines.</b> Each voice has its own line and number. A flat line means that person is
-                quiet.
+                <b>1. Participants.</b> See who’s speaking and whether the witness is listening.
               </li>
               <li>
                 <b>2. Captions.</b> What was just said. They disappear when the call ends.
@@ -133,7 +152,7 @@ export function Guide() {
                 <b>3. The witness’s notes.</b> The only thing that is kept. A crossed-out value was corrected.
               </li>
               <li>
-                <b>4. Things to say.</b> The filled button is a good next step. Type in the box to go off script.
+                <b>4. Things to say.</b> Follow the suggested reply or open “Say something else” to type your own.
               </li>
             </ol>
           </section>
@@ -240,7 +259,10 @@ export function Guide() {
             <h2>If something goes wrong</h2>
             {HELP.map(({ question, answer }, index) => (
               <details key={question} open={index === 0}>
-                <summary>{question}</summary>
+                <summary>
+                  {question}
+                  <Icon name="chevronDown" size={20} />
+                </summary>
                 <p>{answer}</p>
               </details>
             ))}
@@ -253,16 +275,13 @@ export function Guide() {
               <li>We keep your email and a one-way hash of your password, never the password itself.</li>
               <li>
                 Test data is deleted after {config.testDataHours} hours. You can delete it sooner on the{' '}
-                <Link to="/promises">Promises</Link> page.
+                <Link to="/promises">My promises</Link> page.
               </li>
               <li>
                 Both voices reach the AI as one stream, so it says “I heard”. Its notes are a reminder, not legal proof.
               </li>
               <li>The companies are fictional. Please don’t use real names, card numbers or account details.</li>
             </ul>
-            <ButtonLink className={styles.start} to={user ? '/call/new' : '/signup'}>
-              Start a test call
-            </ButtonLink>
           </section>
         </div>
       </div>
@@ -276,7 +295,7 @@ const NOTHING = () => undefined;
 function CallPicture() {
   const [state] = useState(() => sampleCall(new Date()));
   return (
-    <div className={styles.scroller}>
+    <div className={styles.scroller} tabIndex={0} role="group" aria-label="Picture of the call screen">
       <div className={styles.picture} role="img" aria-label="The call screen, with its four parts numbered">
         <div className={styles.shrunk} inert>
           <CallView
@@ -298,11 +317,6 @@ function CallPicture() {
             }}
           />
         </div>
-        {[1, 2, 3, 4].map((number) => (
-          <span key={number} className={styles.pin} data-pin={number} aria-hidden="true">
-            {number}
-          </span>
-        ))}
       </div>
     </div>
   );

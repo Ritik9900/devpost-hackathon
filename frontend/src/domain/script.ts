@@ -97,13 +97,14 @@ function open({ scenario, previous }: ScriptContext): ScriptBeat {
   };
 }
 
-function add({ wakePhrase }: ScriptContext): ScriptBeat {
+function add(context: ScriptContext): ScriptBeat {
+  const { lines, next } = introduce(context);
   return {
     lines: [
       { who: null, text: 'The witness joined the call.', then: { witness: 'waiting' } },
-      { who: 'witness', text: `I’m ready. Say “${wakePhrase}, introduce yourself.”` },
+      ...lines.slice(1),
     ],
-    next: 'introduce',
+    next,
   };
 }
 

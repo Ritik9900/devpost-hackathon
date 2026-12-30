@@ -18,13 +18,22 @@ const ARROWS = [
   'M1140 92V164', 'M1140 262V334', 'M1032 386H910', 'M688 386H566',
 ];
 
-const DESCRIPTION =
-  'You and the company join one Twilio conference. The conference passes the call to the AI witness, which talks to a live session over a WebSocket. The session finds and checks promises, and saves them. A follow-up worker reads them and rings you through Twilio.';
+/** The same system in words: read aloud on every screen, and shown where the diagram doesn't fit. */
+const FLOW = [
+  'You and the company join one Twilio conference.',
+  'The conference passes the call to the AI witness, which talks to a live session over a WebSocket.',
+  'The session finds promises, checks each fact, and saves them.',
+  'A follow-up worker reads them and rings you through Twilio.',
+];
 
 export function Architecture() {
   return (
-    <div className={styles.scroller} tabIndex={0} role="group" aria-label="System diagram">
-      <p className="srOnly">{DESCRIPTION}</p>
+    <div className={styles.scroller} role="group" aria-label="System diagram">
+      <ol className={styles.flow}>
+        {FLOW.map((step) => (
+          <li key={step}>{step}</li>
+        ))}
+      </ol>
       <div className={styles.diagram} aria-hidden="true">
         <svg width="1248" height="432" viewBox="0 0 1248 432">
           <defs>
@@ -34,6 +43,9 @@ export function Architecture() {
           </defs>
           {ARROWS.map((path) => (
             <path key={path} d={path} markerEnd="url(#arrow-head)" />
+          ))}
+          {ARROWS.map((path, index) => (
+            <path key={path} d={path} className={styles.pulse} style={{ animationDelay: `${index * 0.45}s` }} />
           ))}
         </svg>
         <div className={styles.conference}>

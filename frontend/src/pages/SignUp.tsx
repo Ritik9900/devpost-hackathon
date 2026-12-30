@@ -1,4 +1,4 @@
-import { Link, Navigate } from 'react-router-dom';
+import { Link, Navigate, useLocation } from 'react-router-dom';
 import { SignUpForm } from '../components/auth/SignUpForm';
 import { PageTitle } from '../components/Page';
 import { PromiseExample } from '../components/PromiseExample';
@@ -8,14 +8,16 @@ import styles from './Auth.module.css';
 
 export function SignUp() {
   const { user } = useAuth();
-  if (user) return <Navigate to="/start" replace />;
+  const { state } = useLocation();
+  const from = (state as { from?: string } | null)?.from;
+  if (user) return <Navigate to={from ?? '/call/new'} replace />;
   return (
     <SplitLayout
       narrow
       corner={
         <>
           Have an account?{' '}
-          <Link className={styles.switch} to="/login">
+          <Link className={styles.switch} to="/login" state={state}>
             Log in
           </Link>
         </>
