@@ -1,7 +1,9 @@
+from pathlib import Path
+
 import pytest
 from pydantic import ValidationError
 
-from app.config import Settings
+from app.config import Settings, load_settings
 from tests.conftest import make_settings
 
 URL = "sqlite+aiosqlite:///unused.db"
@@ -61,3 +63,26 @@ def test_twilio_rest_needs_every_value() -> None:
         twilio_phone_number="+1",
     ).twilio_rest()
     assert rest is not None and rest.api_secret == "s"
+
+
+def test_invalid_settings_exit_without_repeating_values(monkeypatch: pytest.MonkeyPatch) -> None:
+    # Pydantic's message would repeat these values; the exit message must name the setting only.
+    secret = "sk-" + "visible-only-if-leaked"
+    monkeypatch.setenv("LLM_API_KEY", secret)
+    monkeypatch.setenv("PUBLIC_HOST", "https://" + secret)
+    monkeypatch.delenv("TWILIO_AUTH_TOKEN", raising=False)
+    with pytest.raises(SystemExit) as exit_info:
+        load_settings(env_file=None)
+    message = str(exit_info.value)
+    assert "PUBLIC_HOST: Value error, PUBLIC_HOST must be a bare host" in message
+    assert "TWILIO_AUTH_TOKEN: Field required" in message
+    assert secret not in message
+    assert exit_info.value.__cause__ is None and exit_info.value.__suppress_context__
+
+
+def test_env_example_has_no_inline_comments() -> None:
+    # Docker Compose reads "KEY=   # note" as the value "# note", unlike python-dotenv.
+    example = Path(__file__).parents[2] / ".env.example"
+    settings = [line for line in example.read_text().splitlines() if line[:1].isalpha()]
+    assert settings, "no settings found"
+    assert [line for line in settings if "#" in line] == []

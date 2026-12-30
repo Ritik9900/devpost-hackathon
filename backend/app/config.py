@@ -5,7 +5,7 @@ from functools import cached_property
 from typing import Literal
 
 from cryptography.fernet import Fernet
-from pydantic import SecretStr, field_validator, model_validator
+from pydantic import SecretStr, ValidationError, field_validator, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 # Environments where the app may run without an LLM, for spikes, replays and tests.
@@ -185,3 +185,20 @@ class Settings(BaseSettings):
             api_secret=self.twilio_api_secret.get_secret_value(),
             phone_number=self.twilio_phone_number,
         )
+
+
+def load_settings(env_file: str | None = ".env") -> Settings:
+    """Settings from the environment, or a clear exit naming each problem.
+
+    Pydantic's own message repeats the values it was given, and those include secrets, so it
+    must never reach the logs (AGENTS.md section 2, rule 7). This names only the setting.
+    """
+    try:
+        return Settings(_env_file=env_file)
+    except ValidationError as error:
+        issues = error.errors(include_url=False, include_input=False, include_context=False)
+        problems = []
+        for issue in issues:
+            name = ".".join(str(part) for part in issue["loc"]).upper() or "SETTINGS"
+            problems.append(f"  {name}: {issue['msg']}")
+        raise SystemExit("Settings are missing or invalid:\n" + "\n".join(problems)) from None

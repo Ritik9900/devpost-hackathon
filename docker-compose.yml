@@ -1,0 +1,92 @@
+# Everything in containers: the website, the API, the follow-up worker and Postgres.
+#
+#   docker compose up --build -d        then open http://localhost:8080
+#
+# Settings: backend/.env (server-side secrets; copy backend/.env.example) and, optionally,
+# frontend/.env (public values built into the page). Port 8080 serves the website and is also
+# where Twilio's webhooks arrive: point your tunnel at it and set PUBLIC_HOST to the tunnel's host.
+# Only the website's port is published, and only on 127.0.0.1.
+
+x-backend: &backend
+  build: ./backend
+  image: call-witness-backend:local
+  env_file: backend/.env
+  security_opt: ["no-new-privileges:true"]
+  cap_drop: [ALL]
+
+x-database-url: &database-url
+  DATABASE_URL: postgresql+asyncpg://witness:${POSTGRES_PASSWORD:-witness-local-only}@db:5432/witness
+
+services:
+  db:
+    image: postgres:17
+    environment:
+      POSTGRES_USER: witness
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-witness-local-only}
+      POSTGRES_DB: witness
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U witness"]
+      interval: 5s
+      retries: 10
+    restart: unless-stopped
+
+  migrate:
+    <<: *backend
+    command: ["alembic", "upgrade", "head"]
+    environment:
+      <<: *database-url
+    depends_on:
+      db:
+        condition: service_healthy
+
+  api:
+    <<: *backend
+    environment:
+      <<: *database-url
+      # Only nginx can reach the API (its port is not published), so trust the client address
+      # nginx reports. The API's rate limits are per client address.
+      FORWARDED_ALLOW_IPS: "*"
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8080/readyz', timeout=3)"]
+      interval: 10s
+      timeout: 5s
+      retries: 6
+      start_period: 10s
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+    # Live calls hold WebSockets: give them up to two minutes to finish (AGENTS.md section 12).
+    stop_grace_period: 2m
+    restart: unless-stopped
+
+  # Needs TWILIO_ACCOUNT_SID, TWILIO_API_KEY, TWILIO_API_SECRET and TWILIO_PHONE_NUMBER, and keeps
+  # restarting with a message saying so until they are set. `docker compose up -d web` leaves it out.
+  worker:
+    <<: *backend
+    command: ["python", "-m", "app.worker"]
+    environment:
+      <<: *database-url
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+    stop_grace_period: 30s
+    restart: unless-stopped
+
+  web:
+    build: ./frontend
+    ports:
+      - "127.0.0.1:${WEB_PORT:-8080}:8080"
+    depends_on:
+      api:
+        condition: service_healthy
+    read_only: true
+    tmpfs:
+      - /tmp
+    security_opt: ["no-new-privileges:true"]
+    cap_drop: [ALL]
+    restart: unless-stopped
+
+volumes:
+  pgdata:

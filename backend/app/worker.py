@@ -11,7 +11,7 @@ import contextlib
 import signal
 from datetime import datetime
 
-from app.config import Settings
+from app.config import load_settings
 from app.integrations.twilio.calls import TwilioCalls, rest_client
 from app.integrations.twilio.memory import ConversationMemory
 from app.main import build_database, build_followups
@@ -25,7 +25,7 @@ CLEANUP_EVERY_SECONDS = 3600.0
 
 async def run(*, once: bool = False) -> None:
     configure_logging()
-    settings = Settings()
+    settings = load_settings()
     rest = settings.twilio_rest()
     if rest is None:
         raise SystemExit(

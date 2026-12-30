@@ -1,5 +1,7 @@
-# Local development. `docker compose up -d db` starts only Postgres; the app runs with uv.
-# `docker compose up` runs everything in containers, reading secrets from .env.
+# Postgres for local development, when the API and worker run with uv:
+#   docker compose up -d db
+# To run everything in containers instead (website, API, worker and database), use
+# docker-compose.yml at the repository root.
 services:
   db:
     image: postgres:17
@@ -15,40 +17,6 @@ services:
       test: ["CMD-SHELL", "pg_isready -U witness"]
       interval: 5s
       retries: 10
-
-  migrate:
-    build: .
-    command: ["alembic", "upgrade", "head"]
-    env_file: .env
-    environment:
-      DATABASE_URL: postgresql+asyncpg://witness:witness-local-only@db:5432/witness
-    depends_on:
-      db:
-        condition: service_healthy
-    profiles: ["app"]
-
-  api:
-    build: .
-    env_file: .env
-    environment:
-      DATABASE_URL: postgresql+asyncpg://witness:witness-local-only@db:5432/witness
-    ports:
-      - "127.0.0.1:8080:8080"
-    depends_on:
-      migrate:
-        condition: service_completed_successfully
-    profiles: ["app"]
-
-  worker:
-    build: .
-    command: ["python", "-m", "app.worker"]
-    env_file: .env
-    environment:
-      DATABASE_URL: postgresql+asyncpg://witness:witness-local-only@db:5432/witness
-    depends_on:
-      migrate:
-        condition: service_completed_successfully
-    profiles: ["app"]
 
 volumes:
   pgdata:

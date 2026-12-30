@@ -23,7 +23,7 @@ from app.api.web import auth as auth_api
 from app.api.web import calls as calls_api
 from app.api.web import promises as promises_api
 from app.api.web import voice as voice_api
-from app.config import Settings
+from app.config import Settings, load_settings
 from app.db.crypto import FieldCipher, PhoneHasher
 from app.db.database import Database
 from app.integrations.gemini.live import GeminiVoices, VoiceAgents
@@ -107,7 +107,7 @@ def create_app(
     calls: TwilioCalls | None = None,
 ) -> FastAPI:
     configure_logging()
-    cfg = settings or Settings()  # values come from the environment
+    cfg = settings or load_settings()  # values come from the environment
     database = db or build_database(cfg)
     llm = extractor if extractor is not None else build_extractor(cfg)
     bus = EventBus()

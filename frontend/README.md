@@ -83,4 +83,6 @@ In live mode, promises and today's call allowance come from `/api/promises` and 
 
 Serve `dist/` over HTTPS, because the microphone and accounts do not work without it. Send every unknown path to `index.html`, or links such as `/guide` will fail when opened directly.
 
+The [Dockerfile](./Dockerfile) does this: it builds the site in `live` mode and serves it with nginx ([nginx.conf](./nginx.conf)), which also forwards `/api` and `/twilio/...` to the backend. Run it with the rest of the app through `docker-compose.yml` at the repository root. Put HTTPS in front of it (a tunnel or load balancer) for anything other than `localhost`.
+
 Fonts are under the SIL Open Font License: see `src/assets/fonts/OFL.txt`.

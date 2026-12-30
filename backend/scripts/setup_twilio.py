@@ -16,7 +16,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from twilio.rest import Client
 from twilio.rest.api.v2010.account.incoming_phone_number import IncomingPhoneNumberInstance
 
-from app.config import Settings
+from app.config import load_settings
 from app.integrations.twilio.calls import rest_client
 
 MANUAL_STEPS = (
@@ -68,7 +68,7 @@ def main() -> int:
     parser.add_argument("--apply", action="store_true", help="make the changes (owner approval)")
     args = parser.parse_args()
 
-    settings = Settings()
+    settings = load_settings()
     rest = settings.twilio_rest()
     if rest is None:
         print("Set TWILIO_ACCOUNT_SID, TWILIO_API_KEY, TWILIO_API_SECRET and TWILIO_PHONE_NUMBER.")

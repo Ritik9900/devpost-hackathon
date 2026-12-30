@@ -61,3 +61,8 @@ jobs:
     steps:
       - uses: actions/checkout@v5
       - run: docker build backend
+      - run: docker build frontend
+      - name: Compose file is valid
+        run: |
+          cp backend/.env.example backend/.env
+          docker compose config --quiet

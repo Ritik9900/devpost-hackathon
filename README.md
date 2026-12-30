@@ -74,6 +74,29 @@ Logs are JSON lines on stdout. They record event names, timings, counts and flag
 
 The [frontend](./frontend/) and [backend](./backend/) run independently. Shared documentation lives in [docs](./docs/).
 
+### Everything in Docker
+
+[docker-compose.yml](./docker-compose.yml) runs the whole app: Postgres, the database migrations, the API, the follow-up worker, and the website served by nginx. Only the website's port is published, on `127.0.0.1:8080`. nginx forwards `/api` and Twilio's webhooks and WebSockets (`/twilio/...`) to the API, so the site and Twilio share that one port.
+
+```bash
+cp backend/.env.example backend/.env    # fill in the values (see below)
+docker compose up --build -d            # then open http://localhost:8080
+docker compose logs -f api              # follow the API's logs
+docker compose down                     # stop; add -v to also delete the database
+```
+
+The least `backend/.env` needs: `APP_ENV=local`, `PUBLIC_HOST`, `TWILIO_AUTH_TOKEN`, `WAKE_PHRASE`, `PHONE_HASH_KEY` and `FIELD_ENCRYPTION_KEY`. Leave `DATABASE_URL` blank: compose sets it. To generate the two keys once the images are built:
+
+```bash
+docker compose run --rm --no-deps api python -c "import secrets; from cryptography.fernet import Fernet; print('PHONE_HASH_KEY=' + secrets.token_urlsafe(48)); print('FIELD_ENCRYPTION_KEY=' + Fernet.generate_key().decode())"
+```
+
+- **The worker** needs `TWILIO_ACCOUNT_SID`, `TWILIO_API_KEY`, `TWILIO_API_SECRET` and `TWILIO_PHONE_NUMBER`, and keeps restarting with a message saying so until they are set. `docker compose up -d web` starts everything except the worker.
+- **The website** is built for `live` mode. Other public values (the wake phrase, the numbers shown) come from `frontend/.env` when the image is built, so run `docker compose up --build -d` again after changing it.
+- **Real calls:** point a tunnel at port 8080, set `PUBLIC_HOST` to the tunnel's host, and set the webhooks with `docker compose run --rm --no-deps api python scripts/setup_twilio.py` (it prints what it would change; add `--apply` to change it).
+- **Rate limits** are per client address. nginx takes the caller's address from `X-Forwarded-For` only when the request comes from a private address, such as a tunnel agent on this computer.
+- **Other settings:** `WEB_PORT` changes the published port, and `POSTGRES_PASSWORD` the database password. For a real deployment, use a managed Postgres and your host's secret store rather than these defaults.
+
 ### Frontend
 
 A React app in [frontend](./frontend/). It runs in two modes, set by `VITE_BACKEND` in `frontend/.env`:
@@ -96,7 +119,7 @@ Requirements: [uv](https://docs.astral.sh/uv/) (uses the project's [Python 3.15.
 cd backend
 uv sync
 cp .env.example .env               # fill in the values; it explains how to generate the two keys
-docker compose up -d db            # local Postgres
+docker compose up -d db            # local Postgres (backend/docker-compose.yml)
 uv run alembic upgrade head        # create the tables
 uv run python run.py --reload      # API on 127.0.0.1:8080
 uv run python -m app.worker        # in a second terminal: places follow-up calls
